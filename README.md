@@ -10,7 +10,7 @@ reproducible report.
 Requires [uv](https://docs.astral.sh/uv/) 0.14 or newer.
 
 ```bash
-uv sync
+uv sync --all-packages
 uv run mobius doctor
 uv run mobius analyze app.apk          # or a .so / Mach-O file
 uv run mobius analyze app.apk --json
@@ -55,6 +55,11 @@ uv run mobius report triage.json --binary <fuzzer> --cve CVE-2026-0000 -o report
 Recompiling with different settings changes most functions, so compare builds
 from the same toolchain. Advisories are stored in `workspace/mobius.db`. Linking
 one to a crash with `--cve` is your judgement; Mobius does not infer it.
+
+## Dashboard
+
+`mobius-api` and the Next.js app in `web/` give the same analysis in a browser.
+See [docs/dashboard.md](docs/dashboard.md).
 
 ## Development
 
