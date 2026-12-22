@@ -35,3 +35,5 @@ Do not put them behind a public address.
 A scan opens on the paths from exported components to dangerous calls. Pick a
 path to highlight it in the graph and read its steps; on a phone the graph shows
 only that path. Scans saved before this feature have to be uploaded again.
+
+Flutter, React Native, Unity and .NET apps are flagged: their own code is not traced.

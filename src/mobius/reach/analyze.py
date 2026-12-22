@@ -85,11 +85,26 @@ class _Graph:
         component = self.components[owner]
         kind = component.kind.removesuffix("-alias")
         entries = _ENTRIES.get(kind, set())
-        for method in self.program.methods.get(owner, {}).values():
+        for method in self._inherited(owner):
             if method.name in entries:
                 yield self._java(method), "entry"
         for method in self.program.callbacks(owner):
             yield self._java(method), "tap" if method.waits_for_tap else "callback"
+
+    def _inherited(self, owner: str) -> Iterator[Method]:
+        """A class's methods plus those it takes from the app's own parent classes."""
+        seen: set[str] = set()
+        classes: set[str] = set()
+        while owner in self.program.methods and owner not in classes:
+            classes.add(owner)
+            for signature, method in self.program.methods[owner].items():
+                inherited_init = len(classes) > 1 and method.name == "<init>"
+                if signature not in seen and not inherited_init:
+                    seen.add(signature)
+                    yield method
+            owner = self.program.supers.get(owner, "")
+            if BUNDLED.match(owner):
+                return
 
     def _java_edges(self, key: str) -> Iterator[tuple[str, str]]:
         owner, _, signature = key.partition("->")
@@ -187,6 +202,16 @@ class _Graph:
                     heappush(queue, (*cost, target))
 
 
+# Toolkits whose apps keep their logic somewhere this does not read.
+_FRAMEWORKS = {
+    "libflutter.so": "Flutter (Dart)",
+    "libreactnative.so": "React Native (JavaScript)",
+    "libreactnativejni.so": "React Native (JavaScript)",
+    "libil2cpp.so": "Unity (C#)",
+    "libmonodroid.so": ".NET (C#)",
+}
+
+
 def analyze_reach(path: Path) -> ReachReport:
     errors: list[str] = []
     program = Program()
@@ -204,6 +229,8 @@ def analyze_reach(path: Path) -> ReachReport:
                 errors.append(f"{name}: {error}")
         graph = _Graph(program, [component for component, _ in declared])
         chosen, skipped = choose_libraries([n for n in apk.namelist() if _LIBRARY.fullmatch(n)])
+        files = {name.rsplit("/", 1)[-1] for name in apk.namelist()}
+        frameworks = sorted({label for file, label in _FRAMEWORKS.items() if file in files})
         wanted = re.compile("|".join(map(re.escape, chosen)) or r"(?!)")
         for name, data in read_members(apk, wanted, errors):
             try:
@@ -226,4 +253,5 @@ def analyze_reach(path: Path) -> ReachReport:
         unresolved_native_methods=len(graph.unresolved),
         skipped_libraries=skipped,
         errors=errors,
+        frameworks=frameworks,
     )

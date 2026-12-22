@@ -7,7 +7,9 @@ import pytest
 from typer.testing import CliRunner
 
 from mobius.cli import app
-from mobius.reach.analyze import analyze_reach
+from mobius.ipc.models import Component
+from mobius.reach.analyze import _Graph, analyze_reach
+from mobius.reach.java import Method, Program
 from mobius.reach.native import choose_libraries
 
 # reach.dex is assembled from fixtures/reach/*.smali with `smali a`. Main is exported.
@@ -93,3 +95,22 @@ def test_reach_command_prints_paths(apk: Path) -> None:
     result = CliRunner().invoke(app, ["reach", str(apk)])
     assert result.exit_code == 0
     assert "strcpy" in result.output
+
+
+def test_entry_methods_are_inherited_from_app_classes() -> None:
+    base, child = "Lcom/example/Base;", "Lcom/example/Child;"
+    program = Program(supers={child: base, base: "Landroid/app/Activity;"})
+    for owner, name in [(base, "onCreate"), (base, "onStart"), (child, "onStart")]:
+        program.methods.setdefault(owner, {})[name + "()V"] = Method(owner, name, "()V")
+    component = Component(
+        kind="activity", name="com.example.Child", enabled=True, guards=[], actions=[]
+    )
+    graph = _Graph(program, [component])
+    targets = [t for t, _ in graph.edges(graph.component_node(component))]
+    assert targets == [f"java:{child}->onStart()V", f"java:{base}->onCreate()V"]
+
+
+def test_names_toolkits_it_cannot_trace(apk: Path) -> None:
+    with zipfile.ZipFile(apk, "a") as archive:
+        archive.writestr("lib/x86/libflutter.so", b"")
+    assert analyze_reach(apk).frameworks == ["Flutter (Dart)"]

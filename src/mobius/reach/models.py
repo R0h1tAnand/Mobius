@@ -30,3 +30,4 @@ class ReachReport(BaseModel):
     unresolved_native_methods: int
     skipped_libraries: list[str]
     errors: list[str]
+    frameworks: list[str] = []

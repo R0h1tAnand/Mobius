@@ -247,6 +247,8 @@ def reach(
         echo(f"{path.severity:<6} {path.category} ({reachable})")
         echo("       " + " -> ".join(labels[step.node] for step in path.steps))
     echo(f"{len(result.paths)} paths found. No path does not mean unreachable.")
+    for name in result.frameworks:
+        echo(f"not traced: this app's logic is largely in {name}")
     for name in result.skipped_libraries:
         echo(f"not read: {name} has no ARM64 or x86_64 build")
     for message in result.errors:

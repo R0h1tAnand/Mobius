@@ -79,6 +79,12 @@ function Paths({ scan }: { scan: Scan }) {
   }
   return (
     <>
+      {reach.frameworks?.length ? (
+        <p className="miss mb-4 max-w-prose">
+          Most of this app is written in {reach.frameworks.join(" and ")}, which is not traced.
+          Only its Java and native code was searched.
+        </p>
+      ) : null}
       {reach.paths.length ? (
         <ReachGraph reach={reach} />
       ) : (

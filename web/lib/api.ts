@@ -64,6 +64,7 @@ export type Reach = {
   unresolved_native_methods: number;
   skipped_libraries: string[];
   errors: string[];
+  frameworks?: string[];
 };
 export type Scan = {
   id: string;
