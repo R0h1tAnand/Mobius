@@ -1,0 +1,84 @@
+"""Stored analysis results, one JSON file per APK, named by its SHA-256."""
+
+import re
+from datetime import datetime
+from pathlib import Path
+
+from pydantic import BaseModel
+
+from mobius.binary.models import ApkReport
+from mobius.ipc.models import SurfaceReport
+
+_ID = re.compile(r"[0-9a-f]{64}")
+
+
+class Scan(BaseModel):
+    id: str
+    name: str
+    size: int
+    created: datetime
+    binary: ApkReport
+    surface: SurfaceReport
+
+
+class ScanSummary(BaseModel):
+    id: str
+    name: str
+    size: int
+    created: datetime
+    package: str | None
+    open_components: int
+    unchecked_binders: int
+    libraries: int
+    risky_imports: int
+
+
+def summarise(scan: Scan) -> ScanSummary:
+    return ScanSummary(
+        id=scan.id,
+        name=scan.name,
+        size=scan.size,
+        created=scan.created,
+        package=scan.surface.package,
+        open_components=sum(any(g.open for g in c.guards) for c in scan.surface.exported),
+        unchecked_binders=sum(
+            not (b.permission_checks or b.identity_reads) for b in scan.surface.binders
+        ),
+        libraries=len(scan.binary.native_libraries),
+        risky_imports=sum(len(n.risky_imports) for n in scan.binary.native_libraries),
+    )
+
+
+class ScanStore:
+    def __init__(self, directory: Path) -> None:
+        self.directory = directory
+
+    def _path(self, scan_id: str) -> Path | None:
+        # The id comes from a URL: anything but a digest could name another file.
+        return self.directory / f"{scan_id}.json" if _ID.fullmatch(scan_id) else None
+
+    def save(self, scan: Scan) -> None:
+        self.directory.mkdir(parents=True, exist_ok=True)
+        path = self.directory / f"{scan.id}.json"
+        temporary = path.with_suffix(".tmp")
+        temporary.write_text(scan.model_dump_json())
+        temporary.replace(path)
+
+    def get(self, scan_id: str) -> Scan | None:
+        path = self._path(scan_id)
+        if path is None or not path.is_file():
+            return None
+        return Scan.model_validate_json(path.read_bytes())
+
+    def delete(self, scan_id: str) -> bool:
+        path = self._path(scan_id)
+        if path is None or not path.is_file():
+            return False
+        path.unlink()
+        return True
+
+    def list(self) -> list[ScanSummary]:
+        scans = (self.get(p.stem) for p in self.directory.glob("*.json"))
+        return sorted(
+            (summarise(s) for s in scans if s is not None), key=lambda s: s.created, reverse=True
+        )
