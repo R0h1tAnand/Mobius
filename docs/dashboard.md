@@ -29,3 +29,9 @@ Do not put them behind a public address.
 - One left edge. Row highlights extend past it so text does not move.
 - Anything read from a file is set in mono with slashed zeros.
 - Motion uses transform, opacity and clip-path, and stops under reduced motion.
+
+## Paths
+
+A scan opens on the paths from exported components to dangerous calls. Pick a
+path to highlight it in the graph and read its steps; on a phone the graph shows
+only that path. Scans saved before this feature have to be uploaded again.

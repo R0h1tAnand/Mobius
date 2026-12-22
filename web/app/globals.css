@@ -468,6 +468,147 @@
     }
   }
 
+  .path-list {
+    display: grid;
+    max-height: 17rem;
+    gap: 2px;
+    overflow-y: auto;
+    padding: 3px;
+  }
+  .path-list button {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid transparent;
+    border-radius: 0.5rem;
+    text-align: left;
+    transition:
+      background-color 160ms var(--ease-out),
+      border-color 160ms var(--ease-out),
+      transform 120ms var(--ease-out);
+  }
+  .path-list button:hover {
+    background: var(--sunken);
+  }
+  .path-list button:active {
+    transform: scale(0.99);
+  }
+  .path-list button[aria-pressed="true"] {
+    border-color: var(--line);
+    background: var(--surface);
+    box-shadow: 0 1px 4px var(--shadow);
+  }
+
+  .graph {
+    height: min(28rem, 70svh);
+    margin-top: 1rem;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 0.875rem;
+    background: var(--surface);
+    --xy-background-pattern-color: var(--line);
+    --xy-edge-stroke: var(--line);
+    --xy-attribution-background-color: transparent;
+    --xy-controls-button-background-color: var(--surface);
+    --xy-controls-button-background-color-hover: var(--sunken);
+    --xy-controls-button-color: var(--text);
+    --xy-controls-button-border-color: var(--line);
+  }
+  /* A call chain is long, so the picture is allowed past the text column. */
+  .graph {
+    width: min(100vw - 2.5rem, 80rem);
+    margin-inline: calc(50% - min(50vw - 1.25rem, 40rem));
+  }
+  .graph .react-flow__edge-textbg {
+    fill: var(--surface);
+  }
+  .graph .react-flow__edge-text {
+    fill: var(--muted);
+    font-size: 11px;
+  }
+  .graph .react-flow__handle {
+    opacity: 0;
+  }
+  .graph .graph-on {
+    --xy-edge-stroke: var(--warn);
+    --xy-edge-stroke-width: 2;
+  }
+  .graph .graph-off {
+    opacity: 0.8;
+  }
+  .graph-node {
+    display: grid;
+    width: 188px;
+    height: 54px;
+    align-content: center;
+    padding: 0 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    cursor: pointer;
+    transition:
+      opacity 200ms var(--ease-out),
+      border-color 200ms var(--ease-out),
+      box-shadow 200ms var(--ease-out);
+  }
+  .graph-node[data-state="off"] {
+    opacity: 0.65;
+  }
+  .graph-node[data-state="on"] {
+    border-color: var(--text);
+    box-shadow: 0 4px 14px -4px var(--shadow);
+  }
+  .graph-node[data-kind="component"] {
+    border-radius: 999px;
+    padding-inline: 1.25rem;
+  }
+  .graph-node[data-kind="native"] {
+    background: var(--sunken);
+  }
+  .graph-node[data-kind="sink"] {
+    border-color: var(--warn);
+    background: var(--warn-bg);
+  }
+  .graph-kind {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 500;
+  }
+
+  /* The same path in words, strung on a line. */
+  .steps > li {
+    position: relative;
+    padding: 0.5rem 0 0.5rem 1.5rem;
+    animation: enter 260ms var(--ease-out) both;
+  }
+  .steps > li::before {
+    content: "";
+    position: absolute;
+    top: 1.05rem;
+    left: 0.125rem;
+    width: 9px;
+    height: 9px;
+    border: 2px solid var(--muted);
+    border-radius: 50%;
+    background: var(--bg);
+  }
+  .steps > li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 1.75rem;
+    bottom: -1rem;
+    left: 0.375rem;
+    width: 1px;
+    background: var(--line);
+  }
+  .steps > li[data-kind="sink"]::before {
+    border-color: var(--warn);
+    background: var(--warn);
+  }
+
   .skeleton {
     height: 4.25rem;
     border-bottom: 1px solid var(--line);

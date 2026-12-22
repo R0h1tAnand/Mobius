@@ -53,6 +53,11 @@ export function ScanList({ scans }: { scans: ScanSummary[] }) {
               </p>
             </div>
             <div className="grid w-full gap-1.5 sm:w-64">
+              {scan.open_paths > 0 && (
+                <p className="miss text-[0.8125rem]">
+                  {count(scan.open_paths, "path")} from any app to a dangerous call
+                </p>
+              )}
               <Exposure
                 label="components open"
                 open={scan.open_components}

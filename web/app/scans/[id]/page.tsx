@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { Exposure } from "@/components/exposure";
+import { ReachGraph } from "@/components/reach-graph";
 import {
   api,
   ApiError,
@@ -20,9 +21,10 @@ import { ClassName } from "./names";
 
 export const metadata: Metadata = { title: "Scan" };
 
-const VIEWS = ["components", "binders", "libraries", "methods"] as const;
+const VIEWS = ["paths", "components", "binders", "libraries", "methods"] as const;
 type View = (typeof VIEWS)[number];
 const LABELS: Record<View, string> = {
+  paths: "Paths",
   components: "Components",
   binders: "Binders",
   libraries: "Libraries",
@@ -67,6 +69,31 @@ function ComponentRow({ c }: { c: Component }) {
         ))}
       </div>
     </li>
+  );
+}
+
+function Paths({ scan }: { scan: Scan }) {
+  const reach = scan.reach;
+  if (!reach) {
+    return <Empty>This scan predates path tracing. Upload the APK again to trace it.</Empty>;
+  }
+  return (
+    <>
+      {reach.paths.length ? (
+        <ReachGraph reach={reach} />
+      ) : (
+        <Empty>No path found from an exported component to a dangerous call.</Empty>
+      )}
+      <p className="text-muted mt-6 max-w-prose text-[0.8125rem]">
+        A path is a lead to review: it does not show that attacker data arrives. Reflection,
+        launches by action string and indirect native calls are missed, so no path does not mean
+        unreachable.
+        {reach.unresolved_native_methods > 0 &&
+          ` ${reach.unresolved_native_methods} native methods on the way had no exported symbol.`}
+        {reach.skipped_libraries.length > 0 &&
+          ` Not read, no ARM64 or x86_64 build: ${reach.skipped_libraries.join(", ")}.`}
+      </p>
+    </>
   );
 }
 
@@ -241,12 +268,12 @@ function Methods({ scan }: { scan: Scan }) {
   );
 }
 
-const PANELS = { components: Components, binders: Binders, libraries: Libraries, methods: Methods };
+const PANELS = { paths: Paths, components: Components, binders: Binders, libraries: Libraries, methods: Methods };
 
 async function Detail({ params, searchParams }: PageProps<"/scans/[id]">) {
   const { id } = await params;
   const { view: requested } = await searchParams;
-  const view: View = VIEWS.find((v) => v === requested) ?? "components";
+  const view: View = VIEWS.find((v) => v === requested) ?? "paths";
   if (!/^[0-9a-f]{64}$/.test(id)) notFound();
 
   let scan: Scan;
@@ -263,6 +290,7 @@ async function Detail({ params, searchParams }: PageProps<"/scans/[id]">) {
   }
 
   const counts: Record<View, number> = {
+    paths: scan.reach?.paths.length ?? 0,
     components: scan.surface.exported.length,
     binders: scan.surface.binders.length,
     libraries: scan.binary.native_libraries.length,
@@ -306,7 +334,7 @@ async function Detail({ params, searchParams }: PageProps<"/scans/[id]">) {
           ))}
         </ul>
       )}
-      <nav aria-label="Result sections" className="segmented mt-6 mb-2 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
+      <nav aria-label="Result sections" className="segmented mt-6 mb-4 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
         {VIEWS.map((v) => (
           <Link
             key={v}

@@ -13,6 +13,7 @@ export type ScanSummary = {
   unchecked_binders: number;
   libraries: number;
   risky_imports: number;
+  open_paths: number;
 };
 
 export type Guard = { access: string; permission: string | null; level: string | null };
@@ -42,11 +43,32 @@ export type NativeMethod = {
   descriptor: string;
   libraries: string[];
 };
+export type ReachNode = {
+  id: string;
+  kind: "component" | "java" | "native" | "sink";
+  label: string;
+  context: string;
+};
+export type ReachPath = {
+  component: string;
+  open: boolean;
+  category: string;
+  severity: "high" | "medium";
+  steps: { node: string; via: "entry" | "call" | "callback" | "launch" | "jni" }[];
+};
+export type Reach = {
+  nodes: ReachNode[];
+  paths: ReachPath[];
+  unresolved_native_methods: number;
+  skipped_libraries: string[];
+  errors: string[];
+};
 export type Scan = {
   id: string;
   name: string;
   size: number;
   created: string;
+  reach: Reach | null;
   binary: { native_libraries: Library[]; native_methods: NativeMethod[]; errors: string[] };
   surface: {
     package: string | null;

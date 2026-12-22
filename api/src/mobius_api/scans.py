@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 from mobius.binary.models import ApkReport
 from mobius.ipc.models import SurfaceReport
+from mobius.reach.models import ReachReport
 
 _ID = re.compile(r"[0-9a-f]{64}")
 
@@ -19,6 +20,7 @@ class Scan(BaseModel):
     created: datetime
     binary: ApkReport
     surface: SurfaceReport
+    reach: ReachReport | None = None  # Scans saved before paths were traced.
 
 
 class ScanSummary(BaseModel):
@@ -33,6 +35,7 @@ class ScanSummary(BaseModel):
     unchecked_binders: int
     libraries: int
     risky_imports: int
+    open_paths: int
 
 
 def summarise(scan: Scan) -> ScanSummary:
@@ -49,6 +52,7 @@ def summarise(scan: Scan) -> ScanSummary:
             not (b.permission_checks or b.identity_reads) for b in scan.surface.binders
         ),
         libraries=len(scan.binary.native_libraries),
+        open_paths=sum(p.open for p in scan.reach.paths) if scan.reach else 0,
         risky_imports=sum(len(n.risky_imports) for n in scan.binary.native_libraries),
     )
 

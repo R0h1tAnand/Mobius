@@ -19,6 +19,7 @@ from mobius.intel.models import Advisory
 from mobius.intel.store import Store
 from mobius.intel.sync import SyncResult, sync_android, sync_apple
 from mobius.ipc.surface import analyze_surface
+from mobius.reach.analyze import analyze_reach
 from mobius_api.scans import Scan, ScanStore, ScanSummary, summarise
 
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
@@ -66,6 +67,7 @@ def _analyse(path: Path, name: str, scan_id: str, size: int) -> Scan:
         created=datetime.now(UTC),
         binary=binary,
         surface=surface,
+        reach=analyze_reach(path),
     )
 
 
