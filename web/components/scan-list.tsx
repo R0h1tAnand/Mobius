@@ -1,0 +1,91 @@
+"use client";
+
+import Link from "next/link";
+import { useOptimistic, useState, useTransition } from "react";
+
+import { deleteScan } from "@/lib/actions";
+import { formatBytes, formatDate, type ScanSummary } from "@/lib/api";
+
+function count(n: number, one: string, many = `${one}s`) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+export function ScanList({ scans }: { scans: ScanSummary[] }) {
+  // The row leaves at once; it returns if the server refuses the delete.
+  const [shown, remove] = useOptimistic(scans, (list, id: string) =>
+    list.filter((s) => s.id !== id),
+  );
+  const [confirming, setConfirming] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
+
+  function onDelete(id: string) {
+    setConfirming(null);
+    startTransition(async () => {
+      remove(id);
+      setError(await deleteScan(id));
+    });
+  }
+
+  if (shown.length === 0) {
+    return <p className="text-muted">No scans yet. Results appear here after your first APK.</p>;
+  }
+
+  return (
+    <>
+      {error && (
+        <p role="alert" className="text-warn font-medium">
+          Delete failed. {error}
+        </p>
+      )}
+      <ul className="ledger">
+        {shown.map((scan) => (
+          <li key={scan.id} className="enter flex flex-wrap items-center gap-x-4 gap-y-2">
+            <div className="min-w-0 flex-1 basis-64">
+              <Link href={`/scans/${scan.id}`} className="block truncate font-medium">
+                {scan.name}
+              </Link>
+              <p className="text-muted mono truncate">{scan.package ?? "no package name"}</p>
+              <p className="text-muted">
+                {formatDate(scan.created)} UTC, {formatBytes(scan.size)},{" "}
+                {count(scan.libraries, "native library", "native libraries")}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {scan.open_components > 0 && (
+                <span className="badge badge-warn">{scan.open_components} open to any app</span>
+              )}
+              {scan.unchecked_binders > 0 && (
+                <span className="badge">
+                  {count(scan.unchecked_binders, "unchecked binder")}
+                </span>
+              )}
+              {scan.risky_imports > 0 && (
+                <span className="badge">{count(scan.risky_imports, "risky import")}</span>
+              )}
+            </div>
+            {confirming === scan.id ? (
+              <div className="flex gap-2">
+                <button type="button" className="btn btn-danger" onClick={() => onDelete(scan.id)}>
+                  Delete scan
+                </button>
+                <button type="button" className="btn" onClick={() => setConfirming(null)} autoFocus>
+                  Keep
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-quiet max-sm:-ml-4"
+                onClick={() => setConfirming(scan.id)}
+                aria-label={`Delete ${scan.name}`}
+              >
+                Delete
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

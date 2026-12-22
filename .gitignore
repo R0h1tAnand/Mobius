@@ -25,3 +25,8 @@ workspace/
 .pytest_cache/
 .ruff_cache/
 node_modules/
+
+# Next.js
+.next/
+next-env.d.ts
+*.tsbuildinfo
