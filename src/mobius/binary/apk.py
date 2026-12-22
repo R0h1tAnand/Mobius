@@ -7,11 +7,9 @@ from pathlib import Path
 from mobius.binary.jni import bind, declared_natives
 from mobius.binary.models import ApkReport, NativeReport
 from mobius.binary.native import analyze_native
-
-MAX_MEMBER_BYTES = 512 * 1024 * 1024
+from mobius.core.archive import DEX_MEMBER, read_members
 
 _LIBRARY = re.compile(r"lib/[^/]+/[^/]+\.so")
-_DEX = re.compile(r"classes\d*\.dex")
 
 
 def analyze_apk(path: Path) -> ApkReport:
@@ -19,22 +17,17 @@ def analyze_apk(path: Path) -> ApkReport:
     natives: list[tuple[str, str, str]] = []
     errors: list[str] = []
     with zipfile.ZipFile(path) as apk:
-        for info in apk.infolist():
-            is_library = _LIBRARY.fullmatch(info.filename)
-            if not (is_library or _DEX.fullmatch(info.filename)):
-                continue
-            if info.file_size > MAX_MEMBER_BYTES:
-                errors.append(f"{info.filename}: skipped, larger than {MAX_MEMBER_BYTES} bytes")
-                continue
-            # A damaged member should not hide the results for the others.
+        # A damaged member should not hide the results for the others.
+        for name, data in read_members(apk, _LIBRARY, errors):
             try:
-                data = apk.read(info)
-                if is_library:
-                    libraries.extend(analyze_native(data, info.filename))
-                else:
-                    natives.extend(declared_natives(data))
+                libraries.extend(analyze_native(data, name))
             except Exception as error:
-                errors.append(f"{info.filename}: {error}")
+                errors.append(f"{name}: {error}")
+        for name, data in read_members(apk, DEX_MEMBER, errors):
+            try:
+                natives.extend(declared_natives(data))
+            except Exception as error:
+                errors.append(f"{name}: {error}")
     return ApkReport(
         name=path.name,
         native_libraries=libraries,
