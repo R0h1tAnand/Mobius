@@ -31,6 +31,7 @@ def test_upload_then_read_and_delete(client: TestClient, apk: bytes) -> None:
     assert summary["name"] == "app.apk"
     assert summary["package"] == "com.example"
     assert summary["open_components"] == 3
+    assert summary["open_paths"] == 0
     assert [s["id"] for s in client.get("/api/scans").json()] == [summary["id"]]
     scan = client.get(f"/api/scans/{summary['id']}").json()
     assert scan["surface"]["name"] == "app.apk"

@@ -223,6 +223,34 @@ def report(
     echo(str(output))
 
 
+@app.command()
+def reach(
+    target: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    as_json: Annotated[bool, typer.Option("--json", help="Print the full report.")] = False,
+) -> None:
+    """Trace paths from exported components to dangerous Java and native calls."""
+    from mobius.reach.analyze import analyze_reach
+
+    try:
+        result = analyze_reach(target)
+    except zipfile.BadZipFile as error:
+        echo(f"error: {error}")
+        raise typer.Exit(1) from error
+    if as_json:
+        typer.echo(result.model_dump_json(indent=2))
+        return
+    labels = {node.id: node.label for node in result.nodes}
+    for path in result.paths:
+        reachable = "any app" if path.open else "guarded"
+        echo(f"{path.severity:<6} {path.category} ({reachable})")
+        echo("       " + " -> ".join(labels[step.node] for step in path.steps))
+    echo(f"{len(result.paths)} paths found. No path does not mean unreachable.")
+    for name in result.skipped_libraries:
+        echo(f"not read: {name} has no ARM64 or x86_64 build")
+    for message in result.errors:
+        echo(f"error: {message}")
+
+
 def _print_native(report: NativeReport) -> None:
     echo(f"{report.name} [{report.format} {report.arch}]")
     enabled = report.mitigations.model_dump(exclude_none=True)

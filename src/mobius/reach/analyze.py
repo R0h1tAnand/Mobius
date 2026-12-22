@@ -1,0 +1,219 @@
+"""Search from each exported component to the dangerous calls it can lead to."""
+
+import re
+import zipfile
+from collections import deque
+from collections.abc import Iterator
+from pathlib import Path
+
+from mobius.binary.jni import symbol_names
+from mobius.core.archive import DEX_MEMBER, read_members
+from mobius.ipc.manifest import components as declared_components
+from mobius.ipc.manifest import parse_manifest
+from mobius.ipc.models import Component
+from mobius.reach.java import BUNDLED, Method, Program
+from mobius.reach.models import Node, ReachPath, ReachReport, Step
+from mobius.reach.native import NativeLibrary, choose_libraries
+from mobius.reach.sinks import JAVA_SINKS, NATIVE_SINKS, severity
+
+_MANIFEST = re.compile(r"AndroidManifest\.xml")
+_LIBRARY = re.compile(r"lib/[^/]+/[^/]+\.so")
+_MAX_DEPTH = 30
+_MAX_PATHS = 200
+
+# What the framework calls on each kind of component.
+_ENTRIES = {
+    "activity": {"<init>", "onCreate", "onStart", "onResume", "onNewIntent", "onActivityResult"},
+    "service": {"<init>", "onCreate", "onStart", "onStartCommand", "onBind", "onHandleIntent"},
+    "receiver": {"<init>", "onReceive"},
+    "provider": {"<init>", "onCreate", "query", "insert", "update", "delete", "call", "openFile"},
+}
+
+
+def _descriptor(name: str) -> str:
+    return f"L{name.replace('.', '/')};"
+
+
+def _java_name(descriptor: str) -> str:
+    return descriptor[1:-1].replace("/", ".")
+
+
+class _Graph:
+    def __init__(self, program: Program, components: list[Component]) -> None:
+        self.program = program
+        self.libraries: list[NativeLibrary] = []
+        self.components = {_descriptor(c.name): c for c in components}
+        self.nodes: dict[str, Node] = {}
+        self.unresolved: set[str] = set()
+        self._edges: dict[str, list[tuple[str, str]]] = {}
+        self.sinks: dict[str, str] = {}
+
+    def _node(self, node_id: str, kind: str, label: str, context: str = "") -> str:
+        self.nodes.setdefault(node_id, Node(id=node_id, kind=kind, label=label, context=context))
+        return node_id
+
+    def _java(self, method: Method) -> str:
+        owner = _java_name(method.owner)
+        short = owner.rsplit(".", 1)[-1]
+        return self._node(f"java:{method.key}", "java", f"{short}.{method.name}", owner)
+
+    def _sink(self, caller: str, label: str, category: str) -> str:
+        # One node per calling function, so that every call site gets its own path.
+        node = self._node(f"sink:{label}@{caller}", "sink", label, category)
+        self.sinks[node] = category
+        return node
+
+    def component_node(self, component: Component) -> str:
+        short = component.name.rsplit(".", 1)[-1]
+        return self._node(f"component:{component.name}", "component", short, component.name)
+
+    def edges(self, node: str) -> list[tuple[str, str]]:
+        if node not in self._edges:
+            kind, _, rest = node.partition(":")
+            if kind == "component":
+                self._edges[node] = list(self._component_edges(rest))
+            elif kind == "java":
+                self._edges[node] = list(self._java_edges(rest))
+            elif kind == "native":
+                self._edges[node] = list(self._native_edges(rest))
+            else:
+                self._edges[node] = []
+        return self._edges[node]
+
+    def _component_edges(self, name: str) -> Iterator[tuple[str, str]]:
+        owner = _descriptor(name)
+        component = self.components[owner]
+        kind = component.kind.removesuffix("-alias")
+        entries = _ENTRIES.get(kind, set())
+        for method in self.program.methods.get(owner, {}).values():
+            if method.name in entries:
+                yield self._java(method), "entry"
+        for method in self.program.callbacks(owner):
+            yield self._java(method), "callback"
+
+    def _java_edges(self, key: str) -> Iterator[tuple[str, str]]:
+        owner, _, signature = key.partition("->")
+        method = self.program.methods.get(owner, {}).get(signature)
+        if method is None:
+            return
+        if method.native:
+            yield from self._jni_edges(method)
+            return
+        for target_owner, name, descriptor in method.calls:
+            sink = JAVA_SINKS.get((_java_name(target_owner), name))
+            if sink:
+                label = f"{_java_name(target_owner).rsplit('.', 1)[-1]}.{name}"
+                yield self._sink(key, label, sink), "call"
+                continue
+            if BUNDLED.match(target_owner):
+                continue
+            target = self.program.resolve(target_owner, name + descriptor)
+            found = [target] if target else []
+            if name != "<init>":
+                found += self.program.overrides(target_owner, name + descriptor)
+            for callee in found:
+                if not BUNDLED.match(callee.owner):
+                    yield self._java(callee), "call"
+        for created in method.creates:
+            if not BUNDLED.match(created) and created not in self.components:
+                for callback in self.program.callbacks(created):
+                    yield self._java(callback), "callback"
+        for mentioned in [*method.mentions, *method.creates]:
+            if mentioned != owner and mentioned in self.components:
+                yield self.component_node(self.components[mentioned]), "launch"
+
+    def _jni_edges(self, method: Method) -> Iterator[tuple[str, str]]:
+        symbols = symbol_names(method.owner, method.name, method.descriptor)
+        found = False
+        for library in self.libraries:
+            for symbol in symbols:
+                if symbol in library.image.functions:
+                    found = True
+                    yield self._native(library, symbol), "jni"
+        if not found:
+            self.unresolved.add(method.key)
+
+    def _native(self, library: NativeLibrary, function: str) -> str:
+        label = function.removeprefix("Java_") if function.startswith("Java_") else function
+        return self._node(f"native:{library.name}!{function}", "native", label, library.name)
+
+    def _native_edges(self, key: str) -> Iterator[tuple[str, str]]:
+        name, _, function = key.partition("!")
+        for library in self.libraries:
+            if library.name != name:
+                continue
+            for callee, local in library.callees(function):
+                if local:
+                    yield self._native(library, callee), "call"
+                elif callee in NATIVE_SINKS:
+                    yield self._sink(key, callee, NATIVE_SINKS[callee]), "call"
+
+    def search(self, component: Component) -> Iterator[ReachPath]:
+        """Breadth first, so each sink gets its shortest path from this component."""
+        start = self.component_node(component)
+        parents: dict[str, tuple[str, str] | None] = {start: None}
+        queue = deque([(start, 0)])
+        while queue:
+            node, depth = queue.popleft()
+            if node in self.sinks:
+                steps: list[Step] = []
+                current: str = node
+                while (parent := parents[current]) is not None:
+                    steps.append(Step(node=current, via=parent[1]))
+                    current = parent[0]
+                steps.append(Step(node=current, via="entry"))
+                category = self.sinks[node]
+                yield ReachPath(
+                    component=component.name,
+                    open=any(g.open for g in component.guards),
+                    category=category,
+                    severity=severity(category),
+                    steps=steps[::-1],
+                )
+                continue
+            if depth >= _MAX_DEPTH:
+                continue
+            for target, via in self.edges(node):
+                if target not in parents:
+                    parents[target] = (node, via)
+                    queue.append((target, depth + 1))
+
+
+def analyze_reach(path: Path) -> ReachReport:
+    errors: list[str] = []
+    program = Program()
+    declared: list[tuple[Component, bool]] = []
+    with zipfile.ZipFile(path) as apk:
+        for name, data in read_members(apk, _MANIFEST, errors):
+            try:
+                declared = declared_components(parse_manifest(data))
+            except Exception as error:
+                errors.append(f"{name}: {error}")
+        for name, data in read_members(apk, DEX_MEMBER, errors):
+            try:
+                program.load(data)
+            except Exception as error:
+                errors.append(f"{name}: {error}")
+        graph = _Graph(program, [component for component, _ in declared])
+        chosen, skipped = choose_libraries([n for n in apk.namelist() if _LIBRARY.fullmatch(n)])
+        wanted = re.compile("|".join(map(re.escape, chosen)) or r"(?!)")
+        for name, data in read_members(apk, wanted, errors):
+            try:
+                graph.libraries.append(NativeLibrary(data, name))
+            except Exception as error:
+                errors.append(f"{name}: {error}")
+
+    # Paths start where another app can get in; other components are reached by launch.
+    starts = [component for component, exported in declared if exported and component.enabled]
+    paths = [p for component in starts for p in graph.search(component)]
+    # Open and severe first, then the shortest: the order to read them in.
+    paths.sort(key=lambda p: (not p.open, p.severity != "high", len(p.steps), p.component))
+    paths = paths[:_MAX_PATHS]
+    used = {step.node for p in paths for step in p.steps}
+    return ReachReport(
+        nodes=[n for n in graph.nodes.values() if n.id in used],
+        paths=paths,
+        unresolved_native_methods=len(graph.unresolved),
+        skipped_libraries=skipped,
+        errors=errors,
+    )

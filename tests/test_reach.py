@@ -1,0 +1,87 @@
+import shutil
+import subprocess
+import zipfile
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from mobius.cli import app
+from mobius.reach.analyze import analyze_reach
+from mobius.reach.native import choose_libraries
+
+# reach.dex is assembled from fixtures/reach/*.smali with `smali a`. Main is exported.
+FIXTURES = Path(__file__).parent / "fixtures"
+
+# The copy is two calls down, through a local function.
+NATIVE = """
+extern char *strcpy(char *, const char *);
+__attribute__((noinline)) static void helper(const char *s) {
+    char b[16];
+    strcpy(b, s);
+    __builtin_printf("%s", b);
+}
+void Java_com_example_Native_copy(const char *s) { helper(s); }
+"""
+
+
+@pytest.fixture
+def apk(tmp_path: Path) -> Path:
+    if not shutil.which("clang"):
+        pytest.skip("clang is required")
+    source = tmp_path / "n.c"
+    source.write_text(NATIVE)
+    library = tmp_path / "libn.so"
+    subprocess.run(
+        ["clang", "-O1", "-fno-builtin", "-shared", "-fPIC", str(source), "-o", str(library)],
+        check=True,
+    )
+    path = tmp_path / "sample.apk"
+    with zipfile.ZipFile(path, "w") as archive:
+        archive.write(FIXTURES / "AndroidManifest.bin.xml", "AndroidManifest.xml")
+        archive.write(FIXTURES / "reach.dex", "classes.dex")
+        archive.write(library, "lib/x86_64/libn.so")
+    return path
+
+
+def test_follows_launch_callback_jni_and_native_calls(apk: Path) -> None:
+    report = analyze_reach(apk)
+    labels = {n.id: n.label for n in report.nodes}
+    (path,) = [p for p in report.paths if p.category == "unbounded copy"]
+    assert path.component == "com.example.Main"
+    assert path.open
+    assert [s.via for s in path.steps] == [
+        "entry",
+        "entry",
+        "launch",
+        "callback",
+        "call",
+        "jni",
+        "call",
+        "call",
+    ]
+    assert labels[path.steps[-1].node] == "strcpy"
+    assert report.unresolved_native_methods == 1
+
+
+def test_finds_java_sinks(apk: Path) -> None:
+    categories = {p.category for p in analyze_reach(apk).paths}
+    assert "command execution" in categories
+
+
+def test_each_call_site_gets_its_own_path(apk: Path) -> None:
+    ids = [p.steps[-1].node for p in analyze_reach(apk).paths]
+    assert len(ids) == len(set(ids))
+    assert all("@" in node for node in ids)
+
+
+def test_picks_one_readable_build_per_library() -> None:
+    chosen, skipped = choose_libraries(["lib/x86_64/a.so", "lib/arm64-v8a/a.so", "lib/x86/b.so"])
+    assert chosen == ["lib/arm64-v8a/a.so"]
+    assert skipped == ["b.so"]
+
+
+def test_reach_command_prints_paths(apk: Path) -> None:
+    result = CliRunner().invoke(app, ["reach", str(apk)])
+    assert result.exit_code == 0
+    assert "strcpy" in result.output

@@ -30,6 +30,18 @@ their subclasses. `!` marks something to read first: a component any app can
 reach, or a handler with no check found. Calls into helper classes are not
 followed, so it is a lead and not a finding.
 
+## Reachability
+
+```bash
+uv run mobius reach app.apk
+```
+
+`reach` answers whether an exported component leads to a dangerous call: it joins
+a Java call graph, component launches and callbacks, the JNI mapping and each
+native library's own calls. A path is a lead to review. It does not show that
+attacker data arrives, and reflection, launches by action string and indirect
+native calls are missed, so no path does not mean unreachable.
+
 ## Instrumentation
 
 `mobius trace` hooks Java methods, native exports and permission checks in an app

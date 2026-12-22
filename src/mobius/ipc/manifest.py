@@ -39,6 +39,11 @@ def _qualify(name: str, package: str) -> str:
 
 
 def exported_components(root: etree._Element) -> list[Component]:
+    return [component for component, exported in components(root) if exported]
+
+
+def components(root: etree._Element) -> list[tuple[Component, bool]]:
+    """Every declared component, with whether another app can reach it."""
     package = root.get("package", "")
     levels = {
         _attr(p, "name"): _LEVELS.get((_number(_attr(p, "protectionLevel")) or 0) & 0xF, "unknown")
@@ -55,7 +60,7 @@ def exported_components(root: etree._Element) -> list[Component]:
         level = levels.get(permission, "unknown") if permission else None
         return Guard(access=access, permission=permission, level=level)
 
-    components = []
+    found = []
     for element in application:
         kind = element.tag
         if kind not in _KINDS:
@@ -69,8 +74,6 @@ def exported_components(root: etree._Element) -> list[Component]:
                 is_exported = element.find("intent-filter") is not None
         else:
             is_exported = exported == "true"
-        if not is_exported:
-            continue
         permission = _attr(element, "permission") or default_permission
         if kind == "provider":
             guards = [
@@ -79,14 +82,19 @@ def exported_components(root: etree._Element) -> list[Component]:
             ]
         else:
             guards = [guard("call", permission)]
-        components.append(
-            Component(
-                kind=kind,
-                name=_qualify(_attr(element, "name") or "", package),
-                enabled=_attr(element, "enabled") != "false",
-                guards=guards,
-                actions=[_attr(a, "name") or "" for a in element.findall("intent-filter/action")],
-                authorities=_attr(element, "authorities"),
+        found.append(
+            (
+                Component(
+                    kind=kind,
+                    name=_qualify(_attr(element, "name") or "", package),
+                    enabled=_attr(element, "enabled") != "false",
+                    guards=guards,
+                    actions=[
+                        _attr(a, "name") or "" for a in element.findall("intent-filter/action")
+                    ],
+                    authorities=_attr(element, "authorities"),
+                ),
+                is_exported,
             )
         )
-    return components
+    return found
