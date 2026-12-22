@@ -12,7 +12,7 @@ import typer
 from mobius.audit.compare import compare
 from mobius.audit.models import Finding
 from mobius.audit.sarif import to_sarif
-from mobius.audit.scan import AppScan, scan_apk
+from mobius.audit.scan import AppScan, scan_app
 from mobius.core.terminal import echo
 
 
@@ -29,7 +29,7 @@ Reveal = Annotated[bool, typer.Option(help="Print secrets in full.")]
 
 def _scan(target: Path, reveal: bool) -> AppScan:
     try:
-        return scan_apk(target, reveal)
+        return scan_app(target, reveal)
     except (zipfile.BadZipFile, ValueError) as error:
         echo(f"error: {error}")
         raise typer.Exit(2) from error

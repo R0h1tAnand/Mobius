@@ -5,7 +5,7 @@ from pathlib import Path
 from typer.testing import CliRunner
 
 from mobius.audit.compare import compare
-from mobius.audit.scan import scan_apk
+from mobius.audit.scan import scan_app
 from mobius.cli import app
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -24,17 +24,17 @@ def make_apk(path: Path, **members: str) -> Path:
 
 def test_finds_and_masks_secrets_and_urls(tmp_path: Path) -> None:
     apk = make_apk(tmp_path / "a.apk", config=f'{{"k":"{KEY}","u":"https://api.acme.io/v1"}}')
-    scan = scan_apk(apk)
+    scan = scan_app(apk)
     (secret,) = [f for f in scan.findings if f.rule == "aws-access-key"]
     assert secret.detail == "AKIAAB...MNOP"
     assert KEY not in scan.model_dump_json()
     assert "https://api.acme.io/v1" in scan.urls
-    assert KEY in scan_apk(apk, reveal=True).model_dump_json()
+    assert KEY in scan_app(apk, reveal=True).model_dump_json()
 
 
 def test_compare_reports_what_a_version_added(tmp_path: Path) -> None:
-    old = scan_apk(make_apk(tmp_path / "old.apk"))
-    new = scan_apk(make_apk(tmp_path / "new.apk", config=KEY))
+    old = scan_app(make_apk(tmp_path / "old.apk"))
+    new = scan_app(make_apk(tmp_path / "new.apk", config=KEY))
     result = compare(old, new)
     assert [f.rule for f in result.new_findings] == ["aws-access-key"]
     assert result.fixed_findings == []

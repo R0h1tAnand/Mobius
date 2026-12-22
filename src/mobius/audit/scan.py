@@ -6,6 +6,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from mobius.audit.ios import INFO, scan_ipa
 from mobius.audit.manifest import check_manifest
 from mobius.audit.models import Finding
 from mobius.audit.secrets import scan_secrets
@@ -53,7 +54,31 @@ def sort_findings(findings: list[Finding]) -> list[Finding]:
     return sorted(findings, key=lambda f: (_ORDER[f.severity], f.rule, f.location))
 
 
-def scan_apk(path: Path, reveal: bool = False) -> AppScan:
+def scan_app(path: Path, reveal: bool = False) -> AppScan:
+    """Scan an IPA, or anything that holds an Android app."""
+    if not path.is_dir():
+        with zipfile.ZipFile(path) as archive:
+            if any(INFO.fullmatch(n) for n in archive.namelist()):
+                return _scan_ios(path, reveal)
+    return _scan_android(path, reveal)
+
+
+def _scan_ios(path: Path, reveal: bool) -> AppScan:
+    errors: list[str] = []
+    identifier, findings, urls, schemes = scan_ipa(path, errors, reveal)
+    return AppScan(
+        name=path.name,
+        platform="ios",
+        package=identifier,
+        findings=sort_findings(findings),
+        urls=urls,
+        exported=schemes,
+        reach=None,
+        errors=errors,
+    )
+
+
+def _scan_android(path: Path, reveal: bool) -> AppScan:
     errors: list[str] = []
     findings: list[Finding] = []
     package, exported = None, []
