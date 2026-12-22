@@ -11,6 +11,7 @@ dependencies = [
     "androguard>=4.1.4",
     "lief>=1.0.0",
     "loguru>=0.8.0",
+    "lxml>=6.2.1",
     "pydantic>=2.14.4",
     "typer>=0.29.5",
 ]
@@ -40,7 +41,7 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["lief.*", "androguard.*"]
+module = ["lief.*", "androguard.*", "lxml.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

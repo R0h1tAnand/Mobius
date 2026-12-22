@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.example">
+    <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="30"/>
+    <permission android:name="com.example.WEAK" android:protectionLevel="normal"/>
+    <permission android:name="com.example.STRONG" android:protectionLevel="signature"/>
+    <application>
+        <activity android:name=".Main">
+            <intent-filter><action android:name="android.intent.action.MAIN"/></intent-filter>
+        </activity>
+        <activity android:name=".Hidden" android:exported="false"/>
+        <service android:name=".Open" android:exported="true" android:permission="com.example.WEAK"/>
+        <receiver android:name="com.example.Guarded" android:exported="true" android:permission="com.example.STRONG"/>
+        <provider android:name=".Data" android:authorities="com.example.data" android:exported="true" android:readPermission="com.example.STRONG"/>
+    </application>
+</manifest>
