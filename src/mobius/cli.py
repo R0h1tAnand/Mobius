@@ -3,14 +3,16 @@
 import json
 import zipfile
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
+import frida
 import typer
 
-from mobius.binary.apk import analyze_apk
 from mobius.binary.models import NativeReport
-from mobius.binary.native import UnsupportedBinary, analyze_native
 from mobius.core.tools import check_tools
+from mobius.instrument.device import DeviceError, start_frida_server
+from mobius.instrument.hooks import TraceConfig, parse_java, parse_native
+from mobius.instrument.trace import trace as run_trace
 from mobius.ipc.models import SurfaceReport
 from mobius.ipc.surface import analyze_surface
 
@@ -36,6 +38,10 @@ def analyze(
     as_json: Annotated[bool, typer.Option("--json", help="Print the full report.")] = False,
 ) -> None:
     """Analyse an APK, ELF or Mach-O file."""
+    # Imported here: LIEF prints leak warnings at exit when loaded in a Frida session.
+    from mobius.binary.apk import analyze_apk
+    from mobius.binary.native import UnsupportedBinary, analyze_native
+
     try:
         if zipfile.is_zipfile(target):
             apk = analyze_apk(target)
@@ -76,6 +82,58 @@ def surface(
         typer.echo(report.model_dump_json(indent=2))
     else:
         _print_surface(report)
+
+
+@app.command("frida-server")
+def frida_server(
+    server: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    serial: Annotated[str | None, typer.Option(help="adb device serial.")] = None,
+) -> None:
+    """Push frida-server to a rooted emulator and start it."""
+    try:
+        start_frida_server(server, serial)
+    except DeviceError as error:
+        _echo(f"error: {error}")
+        raise typer.Exit(1) from error
+
+
+@app.command()
+def trace(
+    package: str,
+    java: Annotated[list[str] | None, typer.Option(help="Class or Class#method.")] = None,
+    native: Annotated[list[str] | None, typer.Option(help="library.so!export.")] = None,
+    permissions: Annotated[bool, typer.Option(help="Trace permission checks.")] = False,
+    serial: Annotated[str | None, typer.Option(help="adb device serial.")] = None,
+    duration: Annotated[float | None, typer.Option(help="Stop after this many seconds.")] = None,
+) -> None:
+    """Spawn an app and print traced calls as JSON lines."""
+    try:
+        config = TraceConfig(
+            java=[parse_java(s) for s in java or []],
+            native=[parse_native(s) for s in native or []],
+            permissions=permissions,
+        )
+    except ValueError as error:
+        raise typer.BadParameter(str(error)) from error
+
+    def show(event: dict[str, Any]) -> None:
+        # json.dumps escapes control characters coming from the traced app.
+        typer.echo(json.dumps(event))
+
+    try:
+        run_trace(package, config, show, serial, duration)
+    except (
+        FileNotFoundError,
+        frida.InvalidArgumentError,
+        frida.ExecutableNotFoundError,
+        frida.ServerNotRunningError,
+        frida.ProcessNotFoundError,
+        frida.TransportError,
+        frida.TimedOutError,
+        frida.NotSupportedError,
+    ) as error:
+        _echo(f"error: {error}")
+        raise typer.Exit(1) from error
 
 
 def _print_surface(report: SurfaceReport) -> None:
