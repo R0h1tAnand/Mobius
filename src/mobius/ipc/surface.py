@@ -4,6 +4,7 @@ import re
 import zipfile
 from pathlib import Path
 
+from mobius.core.bundle import merged_apk
 from mobius.core.archive import DEX_MEMBER, read_members
 from mobius.ipc.binder import ClassInfo, binder_classes, load_classes
 from mobius.ipc.manifest import exported_components, parse_manifest
@@ -17,7 +18,7 @@ def analyze_surface(path: Path) -> SurfaceReport:
     exported: list[Component] = []
     classes: dict[str, ClassInfo] = {}
     errors: list[str] = []
-    with zipfile.ZipFile(path) as apk:
+    with merged_apk(path) as source, zipfile.ZipFile(source) as apk:
         manifests = list(read_members(apk, _MANIFEST, errors))
         if not manifests:
             errors.append("AndroidManifest.xml: not found")

@@ -8,6 +8,7 @@ from mobius.binary.jni import bind, declared_natives
 from mobius.binary.models import ApkReport, NativeReport
 from mobius.binary.native import analyze_native
 from mobius.core.archive import DEX_MEMBER, read_members
+from mobius.core.bundle import merged_apk
 
 _LIBRARY = re.compile(r"lib/[^/]+/[^/]+\.so")
 
@@ -16,7 +17,7 @@ def analyze_apk(path: Path) -> ApkReport:
     libraries: list[NativeReport] = []
     natives: list[tuple[str, str, str]] = []
     errors: list[str] = []
-    with zipfile.ZipFile(path) as apk:
+    with merged_apk(path) as source, zipfile.ZipFile(source) as apk:
         # A damaged member should not hide the results for the others.
         for name, data in read_members(apk, _LIBRARY, errors):
             try:

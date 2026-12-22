@@ -3,6 +3,8 @@ name = "mobius"
 version = "0.1.0"
 description = "Mobile OS vulnerability research workbench"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [
     { name = "R0h1tAnand", email = "rohitanand9419@gmail.com" }
 ]

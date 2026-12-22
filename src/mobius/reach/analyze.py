@@ -8,6 +8,7 @@ from pathlib import Path
 
 from mobius.binary.jni import symbol_names
 from mobius.core.archive import DEX_MEMBER, read_members
+from mobius.core.bundle import merged_apk
 from mobius.ipc.manifest import components as declared_components
 from mobius.ipc.manifest import parse_manifest
 from mobius.ipc.models import Component
@@ -216,7 +217,7 @@ def analyze_reach(path: Path) -> ReachReport:
     errors: list[str] = []
     program = Program()
     declared: list[tuple[Component, bool]] = []
-    with zipfile.ZipFile(path) as apk:
+    with merged_apk(path) as source, zipfile.ZipFile(source) as apk:
         for name, data in read_members(apk, _MANIFEST, errors):
             try:
                 declared = declared_components(parse_manifest(data))
