@@ -1,0 +1,46 @@
+[project]
+name = "mobius"
+version = "0.1.0"
+description = "Mobile OS vulnerability research workbench"
+readme = "README.md"
+authors = [
+    { name = "R0h1tAnand", email = "rohitanand9419@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "androguard>=4.1.4",
+    "lief>=1.0.0",
+    "pydantic>=2.14.4",
+    "typer>=0.29.5",
+]
+
+[project.scripts]
+mobius = "mobius.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pytest>=9.2.0",
+    "ruff>=0.17.8",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.mypy]
+strict = true
+files = ["src"]
+
+[[tool.mypy.overrides]]
+module = ["lief.*", "androguard.*"]
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

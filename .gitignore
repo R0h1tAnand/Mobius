@@ -1,0 +1,26 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Research artefacts: never commit third-party binaries or findings
+*.apk
+*.aab
+*.ipa
+*.so
+*.dylib
+corpus/
+crashes/
+findings/
+workspace/
+
+# Tool caches
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
