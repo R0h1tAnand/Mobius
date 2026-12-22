@@ -1,9 +1,19 @@
+<div align="center">
+
 # Mobius
 
-[![CI](https://github.com/R0h1tAnand/Mobius/actions/workflows/ci.yml/badge.svg)](https://github.com/R0h1tAnand/Mobius/actions/workflows/ci.yml)
+**Android vulnerability research, from APK to crash report.**
 
-A workbench for Android vulnerability research: static analysis, reachability,
-instrumentation, fuzzing and reporting, from the command line or a local dashboard.
+Static analysis, reachability, instrumentation, fuzzing and reporting,<br>
+from the command line or a local dashboard.
+
+![Platform](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
+![Frida](https://img.shields.io/badge/instrumentation-Frida-EF6456)
+![Fuzzing](https://img.shields.io/badge/fuzzing-libFuzzer%20%7C%20AFL%2B%2B-8A2BE2)
+![Dashboard](https://img.shields.io/badge/dashboard-Next.js-000000?logo=nextdotjs&logoColor=white)
+
+</div>
 
 ## Features
 
