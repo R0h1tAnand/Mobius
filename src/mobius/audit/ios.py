@@ -85,6 +85,8 @@ def check_executable(data: bytes, name: str) -> list[Finding]:
         raise ValueError(f"{name}: not a readable Mach-O file")
     found = []
     binary = parsed.at(0)
+    if binary is None:
+        raise ValueError(f"{name}: holds no architecture")
     imports = {str(s.name) for s in binary.imported_symbols}
     checks = [
         ("ios-no-pie", "medium", "Not position independent", not binary.is_pie),
@@ -99,7 +101,8 @@ def check_executable(data: bytes, name: str) -> list[Finding]:
     for rule, severity, title, failed in checks:
         if failed:
             found.append(_finding(rule, severity, title, str(binary.header.cpu_type), name))
-    if binary.has_encryption_info and binary.encryption_info.crypt_id:
+    encryption = binary.encryption_info if binary.has_encryption_info else None
+    if encryption is not None and encryption.crypt_id:
         found.append(
             _finding(
                 "ios-encrypted",
@@ -119,7 +122,8 @@ def scan_ipa(
 ) -> tuple[str | None, list[Finding], list[str], list[str]]:
     """Bundle identifier, findings, URLs mentioned and URL schemes."""
     findings: list[Finding] = []
-    identifier, schemes = None, []
+    identifier = None
+    schemes: list[str] = []
     with zipfile.ZipFile(path) as ipa:
         for name, data in read_members(ipa, INFO, errors):
             try:
