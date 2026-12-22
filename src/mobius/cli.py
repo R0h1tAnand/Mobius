@@ -9,7 +9,9 @@ import frida
 import typer
 
 from mobius.binary.models import NativeReport
+from mobius.core.terminal import echo
 from mobius.core.tools import check_tools
+from mobius.fuzz.cli import app as fuzz_app
 from mobius.instrument.device import DeviceError, start_frida_server
 from mobius.instrument.hooks import TraceConfig, parse_java, parse_native
 from mobius.instrument.trace import trace as run_trace
@@ -17,6 +19,9 @@ from mobius.ipc.models import SurfaceReport
 from mobius.ipc.surface import analyze_surface
 
 app = typer.Typer(no_args_is_help=True, help="Mobile OS vulnerability research workbench.")
+
+
+app.add_typer(fuzz_app, name="fuzz")
 
 
 @app.callback()
@@ -52,9 +57,9 @@ def analyze(
                 _print_native(library)
             for method in apk.native_methods:
                 where = ", ".join(method.libraries) or "no exported symbol"
-                _echo(f"native {method.class_name}.{method.method}{method.descriptor} -> {where}")
+                echo(f"native {method.class_name}.{method.method}{method.descriptor} -> {where}")
             for error in apk.errors:
-                _echo(f"error: {error}")
+                echo(f"error: {error}")
         else:
             reports = analyze_native(target.read_bytes(), target.name)
             if as_json:
@@ -63,7 +68,7 @@ def analyze(
             for report in reports:
                 _print_native(report)
     except (UnsupportedBinary, zipfile.BadZipFile) as error:
-        _echo(f"error: {error}")
+        echo(f"error: {error}")
         raise typer.Exit(1) from error
 
 
@@ -76,7 +81,7 @@ def surface(
     try:
         report = analyze_surface(target)
     except zipfile.BadZipFile as error:
-        _echo(f"error: {error}")
+        echo(f"error: {error}")
         raise typer.Exit(1) from error
     if as_json:
         typer.echo(report.model_dump_json(indent=2))
@@ -93,7 +98,7 @@ def frida_server(
     try:
         start_frida_server(server, serial)
     except DeviceError as error:
-        _echo(f"error: {error}")
+        echo(f"error: {error}")
         raise typer.Exit(1) from error
 
 
@@ -132,12 +137,12 @@ def trace(
         frida.TimedOutError,
         frida.NotSupportedError,
     ) as error:
-        _echo(f"error: {error}")
+        echo(f"error: {error}")
         raise typer.Exit(1) from error
 
 
 def _print_surface(report: SurfaceReport) -> None:
-    _echo(f"{report.name} [{report.package or 'unknown package'}]")
+    echo(f"{report.name} [{report.package or 'unknown package'}]")
     for component in report.exported:
         guards = ", ".join(
             f"{g.access}: {g.permission} ({g.level})" if g.permission else f"{g.access}: none"
@@ -145,30 +150,25 @@ def _print_surface(report: SurfaceReport) -> None:
         )
         mark = "!" if any(g.open for g in component.guards) else " "
         state = "" if component.enabled else " (disabled)"
-        _echo(f"{mark} {component.kind} {component.name}{state}  {guards}")
+        echo(f"{mark} {component.kind} {component.name}{state}  {guards}")
     for binder in report.binders:
         checks = binder.permission_checks + binder.identity_reads
         mark = " " if checks else "!"
         found = ", ".join(checks) or "no caller check found"
-        _echo(f"{mark} binder {binder.name}  {found}")
+        echo(f"{mark} binder {binder.name}  {found}")
         if binder.parcel_reads:
-            _echo(f"    reads: {', '.join(binder.parcel_reads)}")
+            echo(f"    reads: {', '.join(binder.parcel_reads)}")
     for error in report.errors:
-        _echo(f"error: {error}")
-
-
-def _echo(line: str) -> None:
-    # Names come from untrusted files: never send their control characters to the terminal.
-    typer.echo("".join(c if c.isprintable() else repr(c)[1:-1] for c in line))
+        echo(f"error: {error}")
 
 
 def _print_native(report: NativeReport) -> None:
-    _echo(f"{report.name} [{report.format} {report.arch}]")
+    echo(f"{report.name} [{report.format} {report.arch}]")
     enabled = report.mitigations.model_dump(exclude_none=True)
-    _echo("  " + "  ".join(f"{key}={value}" for key, value in enabled.items()))
-    _echo(f"  {len(report.imports)} imports, {len(report.exports)} exports")
+    echo("  " + "  ".join(f"{key}={value}" for key, value in enabled.items()))
+    echo(f"  {len(report.imports)} imports, {len(report.exports)} exports")
     for risky in report.risky_imports:
-        _echo(f"  ! {risky.symbol} ({risky.category})")
+        echo(f"  ! {risky.symbol} ({risky.category})")
 
 
 def main() -> None:
