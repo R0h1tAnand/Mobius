@@ -35,6 +35,11 @@ followed, so it is a lead and not a finding.
 `mobius trace` hooks Java methods, native exports and permission checks in an app
 running on a rooted emulator. See [docs/emulator.md](docs/emulator.md).
 
+## Fuzzing
+
+`mobius fuzz` builds harnesses with ASan and UBSan, runs them on the host or an
+emulator, and groups and minimises the crashes. See [docs/fuzzing.md](docs/fuzzing.md).
+
 ## Development
 
 ```bash
