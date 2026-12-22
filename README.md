@@ -13,6 +13,8 @@ from the command line or a local dashboard.
 ![Fuzzing](https://img.shields.io/badge/fuzzing-libFuzzer%20%7C%20AFL%2B%2B-8A2BE2)
 ![Dashboard](https://img.shields.io/badge/dashboard-Next.js-000000?logo=nextdotjs&logoColor=white)
 
+![Reachability graph of the DIVA practice app: a path from an exported activity through JNI to strcpy](docs/images/reachability.png)
+
 </div>
 
 ## Features
