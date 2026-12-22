@@ -23,6 +23,7 @@ class Component(BaseModel):
     guards: list[Guard]
     actions: list[str]
     authorities: str | None = None
+    deep_links: list[str] = []
 
 
 class BinderClass(BaseModel):

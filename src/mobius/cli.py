@@ -241,11 +241,16 @@ def reach(
         return
     labels = {node.id: node.label for node in result.nodes}
     for path in result.paths:
-        reachable = "any app" if path.open else "guarded"
+        if path.source != "app":
+            reachable = f"{path.source} bridge"
+        else:
+            reachable = "any app" if path.open else "guarded"
         if path.needs_tap:
             reachable += ", needs a tap"
         echo(f"{path.severity:<6} {path.category} ({reachable})")
         echo("       " + " -> ".join(labels[step.node] for step in path.steps))
+        for command in path.poc[:1] if path.open else []:
+            echo(f"       try: {command}")
     echo(f"{len(result.paths)} paths found. No path does not mean unreachable.")
     for name in result.frameworks:
         echo(f"not traced: this app's logic is largely in {name}")

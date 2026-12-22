@@ -57,7 +57,9 @@ def merged_apk(path: Path) -> Iterator[Path]:
                     if DEX_MEMBER.fullmatch(name):
                         dex += 1
                         name = f"classes{dex if dex > 1 else ''}.dex"
-                    elif not (name == _MANIFEST or _LIBRARY.fullmatch(name) or _KEPT.fullmatch(name)):
+                    elif not (
+                        name == _MANIFEST or _LIBRARY.fullmatch(name) or _KEPT.fullmatch(name)
+                    ):
                         continue
                     if name not in seen:
                         seen.add(name)

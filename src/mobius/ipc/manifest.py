@@ -38,6 +38,21 @@ def _qualify(name: str, package: str) -> str:
     return name if "." in name else f"{package}.{name}"
 
 
+def _deep_links(element: etree._Element) -> list[str]:
+    """URIs a web page can use to open this component."""
+    links = []
+    for intent in element.findall("intent-filter"):
+        categories = {_attr(c, "name") for c in intent.findall("category")}
+        if "android.intent.category.BROWSABLE" not in categories:
+            continue
+        data = intent.findall("data")
+        schemes = [s for d in data if (s := _attr(d, "scheme"))]
+        hosts = [h for d in data if (h := _attr(d, "host"))] or [""]
+        paths = [p for d in data for k in ("path", "pathPrefix") if (p := _attr(d, k))] or [""]
+        links += [f"{s}://{h}{p}" for s in schemes for h in hosts for p in paths]
+    return list(dict.fromkeys(links))[:20]
+
+
 def exported_components(root: etree._Element) -> list[Component]:
     return [component for component, exported in components(root) if exported]
 
@@ -93,6 +108,7 @@ def components(root: etree._Element) -> list[tuple[Component, bool]]:
                         _attr(a, "name") or "" for a in element.findall("intent-filter/action")
                     ],
                     authorities=_attr(element, "authorities"),
+                    deep_links=_deep_links(element),
                 ),
                 is_exported,
             )

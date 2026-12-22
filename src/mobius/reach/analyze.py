@@ -15,6 +15,7 @@ from mobius.ipc.models import Component
 from mobius.reach.java import BUNDLED, Method, Program
 from mobius.reach.models import Node, ReachPath, ReachReport, Step
 from mobius.reach.native import NativeLibrary, choose_libraries
+from mobius.reach.poc import commands
 from mobius.reach.sinks import JAVA_SINKS, NATIVE_SINKS, severity
 
 _MANIFEST = re.compile(r"AndroidManifest\.xml")
@@ -164,9 +165,8 @@ class _Graph:
                 elif callee in NATIVE_SINKS:
                     yield self._sink(key, callee, NATIVE_SINKS[callee]), "call"
 
-    def search(self, component: Component) -> Iterator[ReachPath]:
-        """Each sink gets the path from this component with the fewest taps, then steps."""
-        start = self.component_node(component)
+    def search(self, start: str, name: str) -> Iterator[ReachPath]:
+        """Each sink gets the path from this start with the fewest taps, then steps."""
         parents: dict[str, tuple[str, str] | None] = {start: None}
         best = {start: (0, 0)}
         queue = [(0, 0, start)]
@@ -185,8 +185,8 @@ class _Graph:
                 steps.append(Step(node=current, via="entry"))
                 category = self.sinks[node]
                 yield ReachPath(
-                    component=component.name,
-                    open=any(g.open for g in component.guards),
+                    component=name,
+                    open=False,
                     needs_tap=taps > 0,
                     category=category,
                     severity=severity(category),
@@ -213,14 +213,28 @@ _FRAMEWORKS = {
 }
 
 
+def _reading_order(path: ReachPath) -> tuple[int, bool, int, str]:
+    """Another app unaided, then a bridge, then with a tap, then behind a permission."""
+    if path.source != "app":
+        rank = 1
+    elif not path.open:
+        rank = 3
+    else:
+        rank = 2 if path.needs_tap else 0
+    return rank, path.severity != "high", len(path.steps), path.component
+
+
 def analyze_reach(path: Path) -> ReachReport:
     errors: list[str] = []
     program = Program()
     declared: list[tuple[Component, bool]] = []
+    package = ""
     with merged_apk(path) as source, zipfile.ZipFile(source) as apk:
         for name, data in read_members(apk, _MANIFEST, errors):
             try:
-                declared = declared_components(parse_manifest(data))
+                root = parse_manifest(data)
+                package = root.get("package", "")
+                declared = declared_components(root)
             except Exception as error:
                 errors.append(f"{name}: {error}")
         for name, data in read_members(apk, DEX_MEMBER, errors):
@@ -239,13 +253,19 @@ def analyze_reach(path: Path) -> ReachReport:
             except Exception as error:
                 errors.append(f"{name}: {error}")
 
-    # Paths start where another app can get in; other components are reached by launch.
-    starts = [component for component, exported in declared if exported and component.enabled]
-    paths = [p for component in starts for p in graph.search(component)]
-    # Open, no tap, severe, then shortest: the order to read them in.
-    paths.sort(
-        key=lambda p: (not p.open, p.needs_tap, p.severity != "high", len(p.steps), p.component)
-    )
+    # Paths start where something outside can get in; other code is reached from there.
+    paths = []
+    for component, exported in declared:
+        if exported and component.enabled:
+            for found in graph.search(graph.component_node(component), component.name):
+                found.open = any(g.open for g in component.guards)
+                found.poc = commands(component, package)
+                paths.append(found)
+    for method in program.bridges():
+        for found in graph.search(graph._java(method), _java_name(method.owner)):
+            found.source = method.bridge
+            paths.append(found)
+    paths.sort(key=_reading_order)
     paths = paths[:_MAX_PATHS]
     used = {step.node for p in paths for step in p.steps}
     return ReachReport(

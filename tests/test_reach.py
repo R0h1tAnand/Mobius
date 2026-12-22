@@ -119,11 +119,14 @@ def test_names_toolkits_it_cannot_trace(apk: Path) -> None:
 def test_reads_split_apks(apk: Path, tmp_path: Path) -> None:
     """An XAPK keeps code in the base APK and libraries in a split."""
     base, split = tmp_path / "base.apk", tmp_path / "config.x86_64.apk"
-    with zipfile.ZipFile(apk) as whole, zipfile.ZipFile(base, "w") as b:
-        with zipfile.ZipFile(split, "w") as s:
-            for name in whole.namelist():
-                (s if name.startswith("lib/") else b).writestr(name, whole.read(name))
-            s.writestr("AndroidManifest.xml", b"split manifest")
+    with (
+        zipfile.ZipFile(apk) as whole,
+        zipfile.ZipFile(base, "w") as b,
+        zipfile.ZipFile(split, "w") as s,
+    ):
+        for name in whole.namelist():
+            (s if name.startswith("lib/") else b).writestr(name, whole.read(name))
+        s.writestr("AndroidManifest.xml", b"split manifest")
     xapk = tmp_path / "app.xapk"
     with zipfile.ZipFile(xapk, "w") as out:
         out.write(split, split.name)

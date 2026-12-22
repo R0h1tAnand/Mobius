@@ -16,7 +16,9 @@ class Step(BaseModel):
 
 
 class ReachPath(BaseModel):
-    component: str
+    component: str  # For a bridge, the class that exposes it.
+    source: str = "app"  # app, webview, react or flutter: who can call the first step
+    poc: list[str] = []
     open: bool
     needs_tap: bool = False  # Another app cannot drive it alone.
     category: str
