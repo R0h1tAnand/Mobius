@@ -6,6 +6,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from mobius.audit.models import Finding
 from mobius.binary.models import ApkReport
 from mobius.ipc.models import SurfaceReport
 from mobius.reach.models import ReachReport
@@ -21,6 +22,10 @@ class Scan(BaseModel):
     binary: ApkReport
     surface: SurfaceReport
     reach: ReachReport | None = None  # Scans saved before paths were traced.
+    platform: str = "android"
+    package: str | None = None
+    findings: list[Finding] = []
+    urls: list[str] = []
 
 
 class ScanSummary(BaseModel):
@@ -29,6 +34,9 @@ class ScanSummary(BaseModel):
     size: int
     created: datetime
     package: str | None
+    platform: str
+    findings: int
+    high_findings: int
     components: int
     open_components: int
     binders: int
@@ -45,7 +53,10 @@ def summarise(scan: Scan) -> ScanSummary:
         name=scan.name,
         size=scan.size,
         created=scan.created,
-        package=scan.surface.package,
+        package=scan.package or scan.surface.package,
+        platform=scan.platform,
+        findings=len(scan.findings),
+        high_findings=sum(f.severity == "high" for f in scan.findings),
         components=len(scan.surface.exported),
         binders=len(scan.surface.binders),
         open_components=sum(any(g.open for g in c.guards) for c in scan.surface.exported),

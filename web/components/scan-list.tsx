@@ -49,10 +49,17 @@ export function ScanList({ scans }: { scans: ScanSummary[] }) {
               <p className="text-muted mono truncate">{scan.package ?? "no package name"}</p>
               <p className="text-muted">
                 {formatDate(scan.created)} UTC, {formatBytes(scan.size)},{" "}
-                {count(scan.libraries, "native library", "native libraries")}
+                {scan.platform === "ios"
+                  ? "iOS app"
+                  : count(scan.libraries, "native library", "native libraries")}
               </p>
             </div>
             <div className="grid w-full gap-1.5 sm:w-64">
+              {scan.high_findings > 0 && (
+                <p className="miss text-[0.8125rem]">
+                  {count(scan.high_findings, "high severity finding")}
+                </p>
+              )}
               {scan.open_paths > 0 && (
                 <p className="miss text-[0.8125rem]">
                   {count(scan.open_paths, "path")} another app can trigger alone
@@ -64,16 +71,20 @@ export function ScanList({ scans }: { scans: ScanSummary[] }) {
                   tap
                 </p>
               )}
-              <Exposure
-                label="components open"
-                open={scan.open_components}
-                total={scan.components}
-              />
-              <Exposure
-                label="binders unchecked"
-                open={scan.unchecked_binders}
-                total={scan.binders}
-              />
+              {scan.platform !== "ios" && (
+                <>
+                  <Exposure
+                    label="components open"
+                    open={scan.open_components}
+                    total={scan.components}
+                  />
+                  <Exposure
+                    label="binders unchecked"
+                    open={scan.unchecked_binders}
+                    total={scan.binders}
+                  />
+                </>
+              )}
               {scan.risky_imports > 0 && (
                 <p className="text-muted text-[0.8125rem]">
                   {count(scan.risky_imports, "risky native import")}

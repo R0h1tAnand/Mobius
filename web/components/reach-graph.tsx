@@ -16,10 +16,24 @@ import {
 } from "@xyflow/react";
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 
+import { Command } from "@/components/command";
 import type { Reach, ReachNode, ReachPath } from "@/lib/api";
 
 // More paths than this stop being readable as a picture; the list still has them all.
 const DRAWN = 30;
+const FROM = {
+  app: "Another app reaches",
+  webview: "Web content calls",
+  react: "JavaScript calls",
+  flutter: "Dart calls",
+};
+
+function reachedBy(path: ReachPath) {
+  if (path.source && path.source !== "app") return `, ${path.source} bridge`;
+  const who = path.open ? ", open to any app" : ", guarded";
+  return who + (path.needs_tap ? ", needs a tap" : ", no tap needed");
+}
+
 const WIDTH = 188;
 const HEIGHT = 54;
 const KINDS = { component: "Component", java: "Java", native: "Native", sink: "Dangerous call" };
@@ -40,7 +54,7 @@ function CardNode({ data }: NodeProps<Card>) {
   return (
     <div className="graph-node" data-kind={node.kind} data-state={state} title={node.context}>
       <Handle type="target" position={vertical ? Position.Top : Position.Left} />
-      <span className="graph-kind">{entry ? "Exported" : KINDS[node.kind]}</span>
+      <span className="graph-kind">{entry ? (node.kind === "component" ? "Exported" : "Bridge") : KINDS[node.kind]}</span>
       <span className="mono truncate">{node.label}</span>
       <Handle type="source" position={vertical ? Position.Bottom : Position.Right} />
     </div>
@@ -151,7 +165,7 @@ export function ReachGraph({ reach }: { reach: Reach }) {
     <>
       <ul className="path-list" aria-label="Paths to dangerous calls">
         {reach.paths.map((path, i) => (
-          <li key={`${path.component}:${path.steps.at(-1)!.node}`}>
+          <li key={`${path.source}:${path.component}:${path.steps.at(-1)!.node}`}>
             <button type="button" aria-pressed={i === index} onClick={() => setIndex(i)}>
               <span className={path.severity === "high" ? "miss" : "text-muted"}>
                 {path.severity === "high" ? "High" : "Medium"}
@@ -162,8 +176,7 @@ export function ReachGraph({ reach }: { reach: Reach }) {
                 </span>
                 <span className="text-muted block truncate">
                   {path.category}, from {path.component.split(".").pop()}
-                  {path.open ? ", open to any app" : ", guarded"}
-                  {path.needs_tap ? ", needs a tap" : ", no tap needed"}
+                  {reachedBy(path)}
                 </span>
               </span>
               <span className="text-muted whitespace-nowrap">{path.steps.length - 1} steps</span>
@@ -215,7 +228,7 @@ export function ReachGraph({ reach }: { reach: Reach }) {
               style={{ animationDelay: `${i * 45}ms` }}
             >
               <span className="text-muted text-[0.8125rem]">
-                {i === 0 ? "Another app reaches" : VIA[step.via]}
+                {i === 0 ? FROM[selected.source ?? "app"] : VIA[step.via]}
               </span>
               <span className="mono block font-medium">{node.label}</span>
               {node.context && <span className="text-muted mono block">{node.context}</span>}
@@ -223,6 +236,14 @@ export function ReachGraph({ reach }: { reach: Reach }) {
           );
         })}
       </ol>
+      {selected.poc && selected.poc.length > 0 && (
+        <>
+          <h2 className="group-title">Try it on a test device</h2>
+          {selected.poc.map((command) => (
+            <Command key={command} text={command} />
+          ))}
+        </>
+      )}
     </>
   );
 }

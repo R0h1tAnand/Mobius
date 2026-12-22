@@ -1,5 +1,29 @@
 # Static analysis and intelligence
 
+## scan
+
+Runs the manifest checks, the secret and URL search and reachability together.
+Secrets are masked unless `--reveal` is given, so treat output made with it as
+sensitive. `--fail-on` exits 1 when a finding is that severe, and 2 when the app
+cannot be read. A path that needs a tap is reported as low severity.
+
+In CI:
+
+```yaml
+- run: uv run mobius scan app-release.apk --sarif mobius.sarif --fail-on high
+```
+
+## compare
+
+Lists findings, exported components and URLs that appear in only one of two
+versions.
+
+## IPA files
+
+Checks App Transport Security, file sharing, URL schemes, `get-task-allow`, and
+the main executable's PIE, stack canaries, ARC, encryption and risky imports.
+Store downloads are encrypted and must be decrypted first.
+
 ## analyze
 
 Reports each native library's imports, exports, mitigations and risky imports,

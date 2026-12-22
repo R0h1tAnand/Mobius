@@ -22,7 +22,7 @@ async function Scans() {
 export default function Home() {
   return (
     <>
-      <h1>Find what an APK exposes</h1>
+      <h1>Find what an app exposes</h1>
       <p className="text-muted mt-2 mb-6 max-w-prose">
         Exported components, Binder handlers without caller checks, native methods and risky imports.
       </p>

@@ -13,13 +13,15 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from mobius.audit.scan import scan_app
 from mobius.binary.apk import analyze_apk
+from mobius.binary.models import ApkReport
 from mobius.intel.fetch import FetchError
 from mobius.intel.models import Advisory
 from mobius.intel.store import Store
 from mobius.intel.sync import SyncResult, sync_android, sync_apple
+from mobius.ipc.models import SurfaceReport
 from mobius.ipc.surface import analyze_surface
-from mobius.reach.analyze import analyze_reach
 from mobius_api.scans import Scan, ScanStore, ScanSummary, summarise
 
 MAX_UPLOAD_BYTES = 1024 * 1024 * 1024
@@ -56,8 +58,12 @@ def require_type(expected: str):  # type: ignore[no-untyped-def]
 
 
 def _analyse(path: Path, name: str, scan_id: str, size: int) -> Scan:
-    binary = analyze_apk(path)
-    surface = analyze_surface(path)
+    result = scan_app(path)
+    if result.platform == "android":
+        binary, surface = analyze_apk(path), analyze_surface(path)
+    else:
+        binary = ApkReport(name=name, native_libraries=[], native_methods=[], errors=result.errors)
+        surface = SurfaceReport(name=name, package=None, exported=[], binders=[], errors=[])
     # The reports name the temporary file; show the name the user uploaded.
     binary.name = surface.name = name
     return Scan(
@@ -67,7 +73,11 @@ def _analyse(path: Path, name: str, scan_id: str, size: int) -> Scan:
         created=datetime.now(UTC),
         binary=binary,
         surface=surface,
-        reach=analyze_reach(path),
+        reach=result.reach,
+        platform=result.platform,
+        package=result.package,
+        findings=result.findings,
+        urls=result.urls,
     )
 
 
@@ -88,11 +98,11 @@ async def upload(
                 digest.update(chunk)
                 file.write(chunk)
         if not zipfile.is_zipfile(path):
-            raise HTTPException(400, "that file is not an APK")
+            raise HTTPException(400, "that file is not an APK, XAPK or IPA")
         try:
             scan = await run_in_threadpool(_analyse, path, name, digest.hexdigest(), size)
         except zipfile.BadZipFile as error:
-            raise HTTPException(400, "the APK is damaged") from error
+            raise HTTPException(400, f"the file could not be read: {error}") from error
     scans.save(scan)
     return summarise(scan)
 

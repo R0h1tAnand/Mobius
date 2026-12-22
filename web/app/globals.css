@@ -609,6 +609,22 @@
     background: var(--warn);
   }
 
+  .command {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 0.5rem;
+    padding: 0.375rem 0.375rem 0.375rem 0.75rem;
+    border: 1px solid var(--line);
+    border-radius: 0.5rem;
+    background: var(--sunken);
+  }
+  .command code {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .skeleton {
     height: 4.25rem;
     border-bottom: 1px solid var(--line);

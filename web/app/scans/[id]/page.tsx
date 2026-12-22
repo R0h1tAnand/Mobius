@@ -21,10 +21,11 @@ import { ClassName } from "./names";
 
 export const metadata: Metadata = { title: "Scan" };
 
-const VIEWS = ["paths", "components", "binders", "libraries", "methods"] as const;
+const VIEWS = ["paths", "findings", "components", "binders", "libraries", "methods"] as const;
 type View = (typeof VIEWS)[number];
 const LABELS: Record<View, string> = {
   paths: "Paths",
+  findings: "Findings",
   components: "Components",
   binders: "Binders",
   libraries: "Libraries",
@@ -82,7 +83,7 @@ function Paths({ scan }: { scan: Scan }) {
       {reach.frameworks?.length ? (
         <p className="miss mb-4 max-w-prose">
           Most of this app is written in {reach.frameworks.join(" and ")}, which is not traced.
-          Only its Java and native code was searched.
+          Paths start from its Java and native code, including the bridge methods it exposes.
         </p>
       ) : null}
       {reach.paths.length ? (
@@ -100,6 +101,54 @@ function Paths({ scan }: { scan: Scan }) {
         {reach.skipped_libraries.length > 0 &&
           ` Not read, no ARM64 or x86_64 build: ${reach.skipped_libraries.join(", ")}.`}
       </p>
+    </>
+  );
+}
+
+const SEVERITIES = [
+  ["high", "High"],
+  ["medium", "Medium"],
+  ["low", "Low"],
+  ["info", "Notes"],
+] as const;
+
+function Findings({ scan }: { scan: Scan }) {
+  return (
+    <>
+      {!scan.findings.length && (
+        <Empty>No finding. Scans saved before findings were added need uploading again.</Empty>
+      )}
+      {SEVERITIES.map(([severity, title]) => {
+        const items = scan.findings.filter((f) => f.severity === severity);
+        return (
+          <Group key={severity} title={title} count={items.length}>
+            {items.map((f, i) => (
+              <li key={`${f.rule}:${f.location}:${i}`} className="entry">
+                <span className={severity === "high" ? "miss" : "text-muted"}>{title}</span>
+                <div className="min-w-0">
+                  <p className="font-medium">{f.title}</p>
+                  <p className="mono wrap-anywhere">{f.detail}</p>
+                  <p className="text-muted mono wrap-anywhere">{f.location}</p>
+                </div>
+              </li>
+            ))}
+          </Group>
+        );
+      })}
+      {scan.urls.length > 0 && (
+        <details className="mt-6">
+          <summary className="group-title">
+            URLs in the app <span className="text-muted font-normal">{scan.urls.length}</span>
+          </summary>
+          <ul className="ledger enter">
+            {scan.urls.map((url) => (
+              <li key={url} className="mono wrap-anywhere">
+                {url}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </>
   );
 }
@@ -275,12 +324,11 @@ function Methods({ scan }: { scan: Scan }) {
   );
 }
 
-const PANELS = { paths: Paths, components: Components, binders: Binders, libraries: Libraries, methods: Methods };
+const PANELS = { paths: Paths, findings: Findings, components: Components, binders: Binders, libraries: Libraries, methods: Methods };
 
 async function Detail({ params, searchParams }: PageProps<"/scans/[id]">) {
   const { id } = await params;
   const { view: requested } = await searchParams;
-  const view: View = VIEWS.find((v) => v === requested) ?? "paths";
   if (!/^[0-9a-f]{64}$/.test(id)) notFound();
 
   let scan: Scan;
@@ -296,7 +344,12 @@ async function Detail({ params, searchParams }: PageProps<"/scans/[id]">) {
     );
   }
 
+  const ios = scan.platform === "ios";
+  const views: readonly View[] = ios ? ["findings"] : VIEWS;
+  const view: View = views.find((v) => v === requested) ?? views[0];
+
   const counts: Record<View, number> = {
+    findings: scan.findings?.length ?? 0,
     paths: scan.reach?.paths.length ?? 0,
     components: scan.surface.exported.length,
     binders: scan.surface.binders.length,
@@ -315,14 +368,14 @@ async function Detail({ params, searchParams }: PageProps<"/scans/[id]">) {
           {scan.name}
         </span>
       </nav>
-      <h1 className="wrap-anywhere">{scan.surface.package ?? scan.name}</h1>
+      <h1 className="wrap-anywhere">{scan.package ?? scan.surface.package ?? scan.name}</h1>
       <p className="text-muted mt-1">
         {formatDate(scan.created)} UTC, {formatBytes(scan.size)}
       </p>
       <p className="text-muted mono truncate" title={scan.id}>
         sha256 {scan.id}
       </p>
-      <div className="mt-5 grid gap-x-10 gap-y-3 sm:grid-cols-2">
+      <div hidden={ios} className="mt-5 grid gap-x-10 gap-y-3 sm:grid-cols-2">
         <Exposure
           label="components open to any app"
           open={scan.surface.exported.filter((c) => c.guards.some(isOpen)).length}
@@ -342,7 +395,7 @@ async function Detail({ params, searchParams }: PageProps<"/scans/[id]">) {
         </ul>
       )}
       <nav aria-label="Result sections" className="segmented mt-6 mb-4 max-sm:grid max-sm:w-full max-sm:grid-cols-2">
-        {VIEWS.map((v) => (
+        {views.map((v) => (
           <Link
             key={v}
             href={`/scans/${id}?view=${v}`}

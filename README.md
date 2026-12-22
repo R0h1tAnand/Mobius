@@ -2,12 +2,13 @@
 
 # Mobius
 
-**Android vulnerability research, from APK to crash report.**
+**Mobile vulnerability research, from app package to verified finding.**
 
-Static analysis, reachability, instrumentation, fuzzing and reporting,<br>
-from the command line or a local dashboard.
+Static analysis, reachability, on-device verification, fuzzing and reporting,<br>
+from the command line, CI or a local dashboard.
 
-![Platform](https://img.shields.io/badge/platform-Android-3DDC84?logo=android&logoColor=white)
+![License](https://img.shields.io/badge/license-Apache--2.0-blue)
+![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS%20static-3DDC84?logo=android&logoColor=white)
 ![Python](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)
 ![Frida](https://img.shields.io/badge/instrumentation-Frida-EF6456)
 ![Fuzzing](https://img.shields.io/badge/fuzzing-libFuzzer%20%7C%20AFL%2B%2B-8A2BE2)
@@ -19,15 +20,26 @@ from the command line or a local dashboard.
 
 ## Features
 
+- **Reachability**: paths from exported components, and from WebView, React
+  Native and Flutter bridge methods, to dangerous Java and native calls.
+- **Verification**: starts each untapped path on a test device and reports
+  whether the dangerous call actually runs.
+- **Proof of concept**: `adb` commands and browsable deep links for each
+  exported component.
+- **CI ready**: SARIF output, severity gates and version-to-version comparison.
+
 | Command | What it does |
 |---|---|
-| `analyze` | Native library imports, exports, mitigations, risky imports and JNI mapping (APK, ELF, Mach-O) |
-| `surface` | Exported components, their permissions, and Binder handlers with their caller checks |
-| `reach` | Paths from exported components to dangerous Java and native calls |
+| `scan` | All static checks: settings, secrets, endpoints and reachable code (APK, XAPK, APKS, IPA) |
+| `compare` | New and fixed findings, exports and URLs between two versions |
+| `verify` | Runs untapped paths on a device and reports which calls happen |
+| `reach` | Reachability paths only |
+| `surface` | Exported components, their permissions, and Binder handlers |
+| `analyze` | Native library imports, exports, mitigations and JNI mapping |
 | `trace` | Frida hooks on Java methods, native exports and permission checks |
 | `fuzz` | libFuzzer and AFL++ harness builds, crash grouping and minimisation |
 | `diff` | Functions changed between two builds of an ELF library |
-| `intel` | Android Security Bulletins and Apple security releases, stored locally |
+| `intel` | Android Security Bulletins and Apple security releases |
 | `report` | Markdown crash report from triage results |
 
 ## Requirements
@@ -49,15 +61,18 @@ uv run mobius doctor
 ## Usage
 
 ```bash
-uv run mobius analyze app.apk
-uv run mobius surface app.apk
-uv run mobius reach app.apk
-uv run mobius diff old/libfoo.so new/libfoo.so
-uv run mobius intel android 2026-12
-uv run mobius intel search --component system
+uv run mobius scan app.apk
+uv run mobius scan app.apk --sarif results.sarif --fail-on high
+uv run mobius compare v1.apk v2.apk
+uv run mobius reach app.xapk
 ```
 
-`analyze`, `surface`, `reach` and `diff` accept `--json`.
+With the app installed on a rooted emulator and
+[frida-server running](docs/emulator.md):
+
+```bash
+uv run mobius verify app.apk --serial emulator-5554
+```
 
 ### Dashboard
 
@@ -78,9 +93,11 @@ Open <http://localhost:3000> and drop in an APK.
 - Results are leads to verify, not confirmed vulnerabilities.
 - Reachability does not follow reflection, indirect native calls or Jetpack
   Compose handlers. An empty result does not mean an app is safe.
-- Dart, JavaScript, C# and other non-Java, non-native app code is not analysed.
-- Native call graphs require x86_64 or ARM64 libraries.
-- Split APKs and app bundles are not supported.
+- JavaScript, Dart and C# logic is not traced; only the bridge methods it can
+  call, and the strings it contains, are examined.
+- `verify` runs untapped, unguarded paths, and does not supply attacker input.
+- iOS support is static checks on an IPA, tested on synthetic files only.
+- App bundles (`.aab`) must be built into APKs first.
 
 ## Documentation
 
@@ -97,6 +114,15 @@ uv run ruff check .
 uv run ruff format --check .
 uv run mypy
 ```
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Report security problems in Mobius as
+described in [SECURITY.md](SECURITY.md).
+
+## License
+
+[Apache-2.0](LICENSE)
 
 ## Responsible use
 

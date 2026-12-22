@@ -15,6 +15,9 @@ export type ScanSummary = {
   risky_imports: number;
   open_paths: number;
   tap_paths: number;
+  platform: "android" | "ios";
+  findings: number;
+  high_findings: number;
 };
 
 export type Guard = { access: string; permission: string | null; level: string | null };
@@ -54,6 +57,8 @@ export type ReachPath = {
   component: string;
   open: boolean;
   needs_tap: boolean;
+  source?: "app" | "webview" | "react" | "flutter";
+  poc?: string[];
   category: string;
   severity: "high" | "medium";
   steps: { node: string; via: "entry" | "call" | "callback" | "tap" | "launch" | "jni" }[];
@@ -66,12 +71,23 @@ export type Reach = {
   errors: string[];
   frameworks?: string[];
 };
+export type Finding = {
+  rule: string;
+  severity: "high" | "medium" | "low" | "info";
+  title: string;
+  detail: string;
+  location: string;
+};
 export type Scan = {
   id: string;
   name: string;
   size: number;
   created: string;
   reach: Reach | null;
+  platform: "android" | "ios";
+  package: string | null;
+  findings: Finding[];
+  urls: string[];
   binary: { native_libraries: Library[]; native_methods: NativeMethod[]; errors: string[] };
   surface: {
     package: string | null;

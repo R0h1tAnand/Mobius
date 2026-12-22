@@ -64,10 +64,10 @@ export function Upload() {
       <input
         ref={input}
         type="file"
-        accept=".apk"
+        accept=".apk,.xapk,.apks,.apkm,.ipa"
         className="sr-only"
         tabIndex={-1}
-        aria-label="APK file"
+        aria-label="App file"
         onChange={(e) => {
           send(e.target.files?.[0]);
           e.target.value = "";
@@ -98,11 +98,11 @@ export function Upload() {
             ? "Uploading"
             : state.step === "analysing"
               ? "Analysing"
-              : "Choose APK"}
+              : "Choose app"}
         </button>
         <p className={`text-muted min-w-0 flex-1 basis-52 ${busy ? "truncate" : ""}`} aria-live="polite">
           {state.step === "sending" && `${state.name}: ${state.percent}%`}
-          {state.step === "analysing" && `${state.name}: reading components and native code`}
+          {state.step === "analysing" && `${state.name}: reading code and settings`}
           {state.step === "idle" &&
             (over ? "Release to scan." : "or drop one here. It never leaves this machine.")}
         </p>

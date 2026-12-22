@@ -19,6 +19,18 @@ npm ci --prefix agents
 uv run mobius frida-server path/to/frida-server --serial emulator-5554
 ```
 
+## Verifying paths
+
+Install the app, start `frida-server`, then:
+
+```bash
+uv run mobius verify app.apk --serial emulator-5554
+```
+
+`observed` means the call ran after the component was started, `startup` that it
+had already run, and `not-observed` that it did not run while watched. A call
+being observed does not prove that the path shown was the one taken.
+
 ## Tracing
 
 ```bash
