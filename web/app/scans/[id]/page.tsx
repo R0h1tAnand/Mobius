@@ -3,7 +3,20 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
-import { api, ApiError, formatBytes, formatDate, isOpen, type Scan } from "@/lib/api";
+import { Exposure } from "@/components/exposure";
+import {
+  api,
+  ApiError,
+  type Binder,
+  type Component,
+  formatBytes,
+  formatDate,
+  isOpen,
+  type Library,
+  type Scan,
+} from "@/lib/api";
+
+import { ClassName } from "./names";
 
 export const metadata: Metadata = { title: "Scan" };
 
@@ -20,110 +33,187 @@ function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-muted py-4">{children}</p>;
 }
 
+function Group({ title, count, children }: GroupProps) {
+  if (!count) return null;
+  return (
+    <section>
+      <h2 className="group-title">
+        {title} <span className="text-muted font-normal">{count}</span>
+      </h2>
+      <ul className="ledger">{children}</ul>
+    </section>
+  );
+}
+type GroupProps = { title: string; count: number; children: React.ReactNode };
+
+function ComponentRow({ c }: { c: Component }) {
+  return (
+    <li className="entry">
+      <span className="text-muted">{c.kind}</span>
+      <div>
+        <ClassName name={c.name} />
+        {!c.enabled && <span className="badge">Disabled</span>}
+        {c.guards.map((g) => (
+          <p key={g.access} className="text-muted">
+            {g.access}:{" "}
+            {g.permission ? (
+              <>
+                <span className="mono">{g.permission}</span> ({g.level})
+              </>
+            ) : (
+              "no permission required"
+            )}
+          </p>
+        ))}
+      </div>
+    </li>
+  );
+}
+
 function Components({ scan }: { scan: Scan }) {
   const items = scan.surface.exported;
   if (!items.length) return <Empty>Nothing is exported.</Empty>;
+  const open = items.filter((c) => c.guards.some(isOpen));
+  const guarded = items.filter((c) => !c.guards.some(isOpen));
   return (
-    <ul className="ledger">
-      {items.map((c) => (
-        <li key={`${c.kind}:${c.name}`}>
-          <div className="flex flex-wrap items-center gap-2">
-            {c.guards.some(isOpen) ? (
-              <span className="badge badge-warn">Open to any app</span>
-            ) : (
-              <span className="badge">Guarded</span>
-            )}
-            <span className="text-muted">{c.kind}</span>
-            {!c.enabled && <span className="badge">Disabled</span>}
-          </div>
-          <p className="mono mt-1">{c.name}</p>
-          {c.guards.map((g) => (
-            <p key={g.access} className="text-muted">
-              {g.access}:{" "}
-              {g.permission ? (
-                <>
-                  <span className="mono">{g.permission}</span> ({g.level})
-                </>
-              ) : (
-                "no permission required"
-              )}
-            </p>
-          ))}
-        </li>
-      ))}
-    </ul>
+    <>
+      <Group title="Open to any app" count={open.length}>
+        {open.map((c) => (
+          <ComponentRow key={`${c.kind}:${c.name}`} c={c} />
+        ))}
+      </Group>
+      <Group title="Guarded" count={guarded.length}>
+        {guarded.map((c) => (
+          <ComponentRow key={`${c.kind}:${c.name}`} c={c} />
+        ))}
+      </Group>
+    </>
+  );
+}
+
+// Stubs shipped by the platform support libraries, which every app carries.
+const BUNDLED = /^(android\.support|androidx|com\.google)\./;
+
+function checksOf(b: Binder) {
+  return [...b.permission_checks, ...b.identity_reads];
+}
+
+function BinderRow({ b }: { b: Binder }) {
+  const checks = checksOf(b);
+  return (
+    <li className="entry">
+      <span className={checks.length ? "text-muted" : "miss"}>
+        {checks.length ? "Checked" : "No check"}
+      </span>
+      <div>
+        <ClassName name={b.name} />
+        {checks.length > 0 && <p className="text-muted mono">{checks.join(", ")}</p>}
+        {b.parcel_reads.length > 0 && (
+          <p className="text-muted">
+            Reads <span className="mono">{b.parcel_reads.join(", ")}</span>
+          </p>
+        )}
+      </div>
+    </li>
   );
 }
 
 function Binders({ scan }: { scan: Scan }) {
   const items = scan.surface.binders;
   if (!items.length) return <Empty>No class handles Binder transactions.</Empty>;
+  const own = items.filter((b) => !BUNDLED.test(b.name));
+  const bundled = items.filter((b) => BUNDLED.test(b.name));
   return (
-    <ul className="ledger">
-      {items.map((b) => {
-        const checks = [...b.permission_checks, ...b.identity_reads];
-        return (
-          <li key={b.name}>
-            {checks.length ? (
-              <span className="badge">Checks caller</span>
-            ) : (
-              <span className="badge badge-warn">No check found</span>
-            )}
-            <p className="mono mt-1">{b.name}</p>
-            {checks.length > 0 && <p className="text-muted mono">{checks.join(", ")}</p>}
-            {b.parcel_reads.length > 0 && (
-              <p className="text-muted">
-                Reads <span className="mono">{b.parcel_reads.join(", ")}</span>
-              </p>
-            )}
-          </li>
-        );
-      })}
-    </ul>
+    <>
+      <Group title="This app's handlers" count={own.length}>
+        {own.map((b) => (
+          <BinderRow key={b.name} b={b} />
+        ))}
+      </Group>
+      {bundled.length > 0 && (
+        <details className="mt-6" open={!own.length}>
+          <summary className="group-title">
+            From bundled libraries{" "}
+            <span className="text-muted font-normal">{bundled.length}</span>
+          </summary>
+          <ul className="ledger enter">
+            {bundled.map((b) => (
+              <BinderRow key={b.name} b={b} />
+            ))}
+          </ul>
+        </details>
+      )}
+    </>
   );
+}
+
+const CHECKS = ["pie", "nx", "relro", "stack_canary", "fortify"];
+const CHECK_LABELS = ["PIE", "NX", "RELRO", "Canary", "Fortify"];
+
+function Mitigation({ value }: { value: boolean | string | null | undefined }) {
+  if (value === null || value === undefined) return <span className="text-muted">n/a</span>;
+  if (value === false || value === "none") return <span className="miss">no</span>;
+  return <span>{value === true ? "yes" : value}</span>;
 }
 
 function Libraries({ scan }: { scan: Scan }) {
   const items = scan.binary.native_libraries;
   if (!items.length) return <Empty>This APK ships no native libraries.</Empty>;
+  // One file is usually built for several CPUs, so compare the builds side by side.
+  const byName = new Map<string, Library[]>();
+  for (const library of items) {
+    const name = library.name.split("/").pop() ?? library.name;
+    byName.set(name, [...(byName.get(name) ?? []), library]);
+  }
   return (
-    <ul className="ledger">
-      {items.map((l) => (
-        <li key={`${l.name}:${l.arch}`}>
-          <p className="mono font-medium">{l.name}</p>
-          <p className="text-muted">
-            {l.arch}, {l.imports.length} imports, {l.exports.length} exports
-          </p>
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {Object.entries(l.mitigations)
-              .filter(([, value]) => value !== null)
-              .map(([key, value]) => {
-                const missing = value === false || value === "none";
-                return (
-                  <span key={key} className={`badge ${missing ? "badge-warn" : ""}`}>
-                    {key.replace("_", " ")}: {value === true ? "yes" : value === false ? "no" : value}
-                  </span>
-                );
-              })}
-          </div>
-          {l.risky_imports.length > 0 && (
-            <details className="mt-2">
-              <summary className="font-medium">
-                {l.risky_imports.length} risky {l.risky_imports.length === 1 ? "import" : "imports"}
-              </summary>
-              <ul className="enter mt-1">
-                {l.risky_imports.map((r) => (
-                  <li key={r.symbol}>
-                    <span className="mono">{r.symbol}</span>{" "}
-                    <span className="text-muted">{r.category}</span>
-                  </li>
+    <>
+      {[...byName].map(([name, builds]) => {
+        const risky = new Map(builds.flatMap((l) => l.risky_imports.map((r) => [r.symbol, r])));
+        return (
+          <section key={name}>
+            <h2 className="group-title mono">{name}</h2>
+            <table className="matrix">
+              <thead>
+                <tr>
+                  <th scope="col">Architecture</th>
+                  {CHECK_LABELS.map((label) => (
+                    <th key={label} scope="col">
+                      {label}
+                    </th>
+                  ))}
+                  <th scope="col">Imports</th>
+                </tr>
+              </thead>
+              <tbody>
+                {builds.map((l) => (
+                  <tr key={l.name}>
+                    <td className="mono font-medium" title={l.name}>
+                      {l.name.split("/").at(-2) ?? l.arch}
+                    </td>
+                    {CHECKS.map((key, i) => (
+                      <td key={key} data-label={CHECK_LABELS[i]}>
+                        <Mitigation value={l.mitigations[key]} />
+                      </td>
+                    ))}
+                    <td data-label="Imports">{l.imports.length}</td>
+                  </tr>
                 ))}
-              </ul>
-            </details>
-          )}
-        </li>
-      ))}
-    </ul>
+              </tbody>
+            </table>
+            {risky.size > 0 && (
+              <p className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="text-muted">Risky imports</span>
+                {[...risky.values()].map((r) => (
+                  <span key={r.symbol} className="badge mono" title={r.category}>
+                    {r.symbol}
+                  </span>
+                ))}
+              </p>
+            )}
+          </section>
+        );
+      })}
+    </>
   );
 }
 
@@ -197,6 +287,18 @@ async function Detail({ params, searchParams }: PageProps<"/scans/[id]">) {
       <p className="text-muted mono truncate" title={scan.id}>
         sha256 {scan.id}
       </p>
+      <div className="mt-5 grid gap-x-10 gap-y-3 sm:grid-cols-2">
+        <Exposure
+          label="components open to any app"
+          open={scan.surface.exported.filter((c) => c.guards.some(isOpen)).length}
+          total={counts.components}
+        />
+        <Exposure
+          label="binders with no caller check"
+          open={scan.surface.binders.filter((b) => !checksOf(b).length).length}
+          total={counts.binders}
+        />
+      </div>
       {errors.length > 0 && (
         <ul role="alert" className="text-warn mt-3 font-medium">
           {errors.map((e) => (

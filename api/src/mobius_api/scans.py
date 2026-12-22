@@ -27,7 +27,9 @@ class ScanSummary(BaseModel):
     size: int
     created: datetime
     package: str | None
+    components: int
     open_components: int
+    binders: int
     unchecked_binders: int
     libraries: int
     risky_imports: int
@@ -40,6 +42,8 @@ def summarise(scan: Scan) -> ScanSummary:
         size=scan.size,
         created=scan.created,
         package=scan.surface.package,
+        components=len(scan.surface.exported),
+        binders=len(scan.surface.binders),
         open_components=sum(any(g.open for g in c.guards) for c in scan.surface.exported),
         unchecked_binders=sum(
             not (b.permission_checks or b.identity_reads) for b in scan.surface.binders

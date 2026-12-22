@@ -7,7 +7,9 @@ export type ScanSummary = {
   size: number;
   created: string;
   package: string | null;
+  components: number;
   open_components: number;
+  binders: number;
   unchecked_binders: number;
   libraries: number;
   risky_imports: number;

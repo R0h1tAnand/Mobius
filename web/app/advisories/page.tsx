@@ -80,21 +80,26 @@ async function Results({ searchParams }: PageProps<"/advisories">) {
       )}
       <ul className="ledger">
         {page.items.map((a) => (
-          <li key={`${a.source}:${a.release}:${a.cve}:${a.component}`}>
-            <div className="flex flex-wrap items-center gap-2">
-              <a href={a.url} target="_blank" rel="noreferrer" className="mono font-medium">
-                {a.cve}
-              </a>
+          <li
+            key={`${a.source}:${a.release}:${a.cve}:${a.component}`}
+            className="grid gap-x-4 gap-y-1 sm:grid-cols-[10.5rem_minmax(0,1fr)_auto]"
+          >
+            <a href={a.url} target="_blank" rel="noreferrer" className="mono font-medium">
+              {a.cve}
+            </a>
+            <div>
+              <p className="font-medium">{a.component}</p>
+              {a.detail && <p className="text-muted max-w-prose">{a.detail}</p>}
+              <p className="text-muted text-[0.8125rem]">{a.release}</p>
+            </div>
+            <div className="flex items-start gap-1.5">
               {a.severity && (
                 <span className={`badge ${a.severity === "Critical" ? "badge-warn" : ""}`}>
                   {a.severity} severity
                 </span>
               )}
               {a.kind && <span className="badge">{a.kind}</span>}
-              <span className="text-muted ml-auto">{a.release}</span>
             </div>
-            <p>{a.component}</p>
-            {a.detail && <p className="text-muted max-w-prose">{a.detail}</p>}
           </li>
         ))}
       </ul>

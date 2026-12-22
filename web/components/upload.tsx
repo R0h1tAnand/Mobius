@@ -49,7 +49,7 @@ export function Upload() {
   return (
     <div
       data-over={over}
-      className="border-line data-[over=true]:border-accent data-[over=true]:bg-sunken rounded-xl border border-dashed p-6 transition-colors"
+      className="dropzone"
       onDragOver={(e) => {
         e.preventDefault();
         setOver(true);
@@ -80,7 +80,20 @@ export function Upload() {
           disabled={busy}
           onClick={() => input.current?.click()}
         >
-          {busy && <span className="spinner" aria-hidden="true" />}
+          {busy ? (
+            <span className="spinner" aria-hidden="true" />
+          ) : (
+            <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" className="nudge">
+              <path
+                d="M8 10.5v-8m0 0L4.75 5.750M8 2.5l3.25 3.25M2.5 10.5v2a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-2"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          )}
           {state.step === "sending"
             ? "Uploading"
             : state.step === "analysing"
@@ -90,18 +103,20 @@ export function Upload() {
         <p className={`text-muted min-w-0 flex-1 basis-52 ${busy ? "truncate" : ""}`} aria-live="polite">
           {state.step === "sending" && `${state.name}: ${state.percent}%`}
           {state.step === "analysing" && `${state.name}: reading components and native code`}
-          {state.step === "idle" && "or drop one here. It never leaves this machine."}
+          {state.step === "idle" &&
+            (over ? "Release to scan." : "or drop one here. It never leaves this machine.")}
         </p>
       </div>
+      {/* Lies on the border, so showing it moves nothing. */}
       <progress
-        className="accent-accent mt-4 h-1 w-full data-[idle=true]:invisible"
-        data-idle={!busy}
+        className="rail"
+        hidden={!busy}
         max={100}
         value={state.step === "sending" ? state.percent : undefined}
         aria-label="Upload progress"
       />
       {state.step === "idle" && state.error && (
-        <p role="alert" className="text-warn font-medium">
+        <p role="alert" className="text-warn mt-3 font-medium">
           Scan failed. {state.error}
         </p>
       )}

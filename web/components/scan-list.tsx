@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useOptimistic, useState, useTransition } from "react";
 
+import { Exposure } from "@/components/exposure";
 import { deleteScan } from "@/lib/actions";
 import { formatBytes, formatDate, type ScanSummary } from "@/lib/api";
 
@@ -42,7 +43,7 @@ export function ScanList({ scans }: { scans: ScanSummary[] }) {
         {shown.map((scan) => (
           <li key={scan.id} className="enter flex flex-wrap items-center gap-x-4 gap-y-2">
             <div className="min-w-0 flex-1 basis-64">
-              <Link href={`/scans/${scan.id}`} className="block truncate font-medium">
+              <Link href={`/scans/${scan.id}`} className="row-link block truncate text-base font-semibold">
                 {scan.name}
               </Link>
               <p className="text-muted mono truncate">{scan.package ?? "no package name"}</p>
@@ -51,17 +52,21 @@ export function ScanList({ scans }: { scans: ScanSummary[] }) {
                 {count(scan.libraries, "native library", "native libraries")}
               </p>
             </div>
-            <div className="flex flex-wrap gap-1.5">
-              {scan.open_components > 0 && (
-                <span className="badge badge-warn">{scan.open_components} open to any app</span>
-              )}
-              {scan.unchecked_binders > 0 && (
-                <span className="badge">
-                  {count(scan.unchecked_binders, "unchecked binder")}
-                </span>
-              )}
+            <div className="grid w-full gap-1.5 sm:w-64">
+              <Exposure
+                label="components open"
+                open={scan.open_components}
+                total={scan.components}
+              />
+              <Exposure
+                label="binders unchecked"
+                open={scan.unchecked_binders}
+                total={scan.binders}
+              />
               {scan.risky_imports > 0 && (
-                <span className="badge">{count(scan.risky_imports, "risky import")}</span>
+                <p className="text-muted text-[0.8125rem]">
+                  {count(scan.risky_imports, "risky native import")}
+                </p>
               )}
             </div>
             {confirming === scan.id ? (
