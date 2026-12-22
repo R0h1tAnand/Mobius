@@ -29,3 +29,13 @@ uv run mobius fuzz triage workspace/tlv_android workspace/crashes-android \
 
 `--engine afl` builds the same harness with `afl-clang-fast++` for the host. Run
 it with `afl-fuzz`, then triage its `crashes` directory with `mobius fuzz triage`.
+
+## Reports
+
+```bash
+uv run mobius fuzz triage workspace/tlv_fuzzer workspace/crashes --json > workspace/triage.json
+uv run mobius report workspace/triage.json --binary workspace/tlv_fuzzer -o workspace/report.md
+```
+
+`--cve` cites a stored advisory. Linking one to a crash is your judgement;
+Mobius does not infer it.
