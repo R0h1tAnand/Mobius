@@ -15,6 +15,9 @@ from mobius.fuzz.cli import app as fuzz_app
 from mobius.instrument.device import DeviceError, start_frida_server
 from mobius.instrument.hooks import TraceConfig, parse_java, parse_native
 from mobius.instrument.trace import trace as run_trace
+from mobius.intel.cli import DEFAULT_DB
+from mobius.intel.cli import app as intel_app
+from mobius.intel.store import Store
 from mobius.ipc.models import SurfaceReport
 from mobius.ipc.surface import analyze_surface
 
@@ -22,6 +25,7 @@ app = typer.Typer(no_args_is_help=True, help="Mobile OS vulnerability research w
 
 
 app.add_typer(fuzz_app, name="fuzz")
+app.add_typer(intel_app, name="intel")
 
 
 @app.callback()
@@ -160,6 +164,63 @@ def _print_surface(report: SurfaceReport) -> None:
             echo(f"    reads: {', '.join(binder.parcel_reads)}")
     for error in report.errors:
         echo(f"error: {error}")
+
+
+@app.command("diff")
+def diff_command(
+    old: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    new: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    as_json: Annotated[bool, typer.Option("--json", help="Print the full report.")] = False,
+) -> None:
+    """Show which functions differ between two builds of an ELF library."""
+    from mobius.binary.diff import diff_libraries
+    from mobius.binary.native import UnsupportedBinary
+
+    try:
+        result = diff_libraries(old, new)
+    except UnsupportedBinary as error:
+        echo(f"error: {error}")
+        raise typer.Exit(1) from error
+    if as_json:
+        typer.echo(result.model_dump_json(indent=2))
+        return
+    for name in result.added:
+        echo(f"added    {name}")
+    for name in result.removed:
+        echo(f"removed  {name}")
+    for function in result.changed:
+        echo(f"changed  {function.name}")
+        for line in function.diff:
+            echo(f"    {line}")
+    echo(f"{result.unchanged} functions unchanged")
+
+
+@app.command()
+def report(
+    triage_json: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    binary: Annotated[Path, typer.Option(exists=True, dir_okay=False, help="Fuzzed binary.")],
+    output: Annotated[Path, typer.Option("--output", "-o")],
+    cve: Annotated[list[str] | None, typer.Option(help="Related advisory to cite.")] = None,
+    db: Annotated[Path, typer.Option(help="Advisory database.")] = DEFAULT_DB,
+) -> None:
+    """Write a Markdown report from `fuzz triage --json` output."""
+    from mobius.fuzz.triage import TriageReport
+    from mobius.report.render import render
+
+    try:
+        triage = TriageReport.model_validate_json(triage_json.read_bytes())
+        advisories = []
+        for identifier in cve or []:
+            found = Store(db).search(cve=identifier)
+            if not found:
+                raise ValueError(f"{identifier} is not in {db}: run `mobius intel` first")
+            advisories.extend(found)
+        text = render(triage, binary, advisories)
+    except ValueError as error:
+        echo(f"error: {error}")
+        raise typer.Exit(1) from error
+    output.write_text(text)
+    echo(str(output))
 
 
 def _print_native(report: NativeReport) -> None:

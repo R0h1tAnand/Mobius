@@ -40,6 +40,22 @@ running on a rooted emulator. See [docs/emulator.md](docs/emulator.md).
 `mobius fuzz` builds harnesses with ASan and UBSan, runs them on the host or an
 emulator, and groups and minimises the crashes. See [docs/fuzzing.md](docs/fuzzing.md).
 
+## Intelligence and reports
+
+```bash
+uv run mobius intel android 2026-12           # Android Security Bulletin
+uv run mobius intel apple --limit 5           # newest Apple security releases
+uv run mobius intel search --component media
+uv run mobius diff old/libfoo.so new/libfoo.so   # functions a patch changed
+uv run mobius fuzz triage <fuzzer> <crashes> --minimised workspace/min --json > triage.json
+uv run mobius report triage.json --binary <fuzzer> --cve CVE-2026-0000 -o report.md
+```
+
+`diff` compares ELF builds for x86_64 and ARM64, ignoring code that only moved.
+Recompiling with different settings changes most functions, so compare builds
+from the same toolchain. Advisories are stored in `workspace/mobius.db`. Linking
+one to a crash with `--cve` is your judgement; Mobius does not infer it.
+
 ## Development
 
 ```bash
