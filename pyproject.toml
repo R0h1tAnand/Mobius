@@ -9,11 +9,14 @@ authors = [
 requires-python = ">=3.12"
 dependencies = [
     "androguard>=4.1.4",
+    "capstone>=5.0.9",
     "frida==17.32.1",
+    "jinja2>=3.1.6",
     "lief>=1.0.0",
     "loguru>=0.8.0",
     "lxml>=6.2.1",
     "pydantic>=2.14.4",
+    "sqlalchemy>=2.1.10",
     "typer>=0.29.5",
 ]
 
@@ -42,7 +45,7 @@ strict = true
 files = ["src"]
 
 [[tool.mypy.overrides]]
-module = ["lief.*", "androguard.*", "lxml.*"]
+module = ["lief.*", "androguard.*", "lxml.*", "capstone.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
