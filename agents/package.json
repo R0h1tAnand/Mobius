@@ -1,0 +1,15 @@
+{
+  "name": "mobius-agents",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "frida-java-bridge": "^7.1.0"
+  },
+  "devDependencies": {
+    "@types/frida-gum": "^19.15.0",
+    "typescript": "^7.1.2"
+  }
+}
