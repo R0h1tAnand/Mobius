@@ -55,7 +55,13 @@ export function ScanList({ scans }: { scans: ScanSummary[] }) {
             <div className="grid w-full gap-1.5 sm:w-64">
               {scan.open_paths > 0 && (
                 <p className="miss text-[0.8125rem]">
-                  {count(scan.open_paths, "path")} from any app to a dangerous call
+                  {count(scan.open_paths, "path")} another app can trigger alone
+                </p>
+              )}
+              {scan.tap_paths > 0 && (
+                <p className="text-muted text-[0.8125rem]">
+                  {count(scan.tap_paths, "path")} that {scan.tap_paths === 1 ? "needs" : "need"} a
+                  tap
                 </p>
               )}
               <Exposure

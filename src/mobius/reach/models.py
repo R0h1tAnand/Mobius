@@ -12,12 +12,13 @@ class Node(BaseModel):
 
 class Step(BaseModel):
     node: str
-    via: str  # how this step was reached: entry, call, callback, launch or jni
+    via: str  # how this step was reached: entry, call, callback, tap, launch or jni
 
 
 class ReachPath(BaseModel):
     component: str
     open: bool
+    needs_tap: bool = False  # Another app cannot drive it alone.
     category: str
     severity: str  # high or medium
     steps: list[Step]

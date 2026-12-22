@@ -35,6 +35,8 @@ CALLBACKS = {
     "shouldOverrideUrlLoading",
 }
 _VIEW_HANDLER = "(Landroid/view/View;)V"
+# Callbacks that wait for a person. The rest run on their own.
+_TAPS = {"onClick", "onLongClick", "onTouch", "onItemClick", "onMenuItemClick"}
 
 
 @dataclass
@@ -46,6 +48,10 @@ class Method:
     calls: list[tuple[str, str, str]] = field(default_factory=list)
     creates: list[str] = field(default_factory=list)  # new-instance
     mentions: list[str] = field(default_factory=list)  # const-class
+
+    @property
+    def waits_for_tap(self) -> bool:
+        return self.name in _TAPS or self.descriptor == _VIEW_HANDLER
 
     @property
     def key(self) -> str:

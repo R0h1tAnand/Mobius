@@ -35,7 +35,8 @@ class ScanSummary(BaseModel):
     unchecked_binders: int
     libraries: int
     risky_imports: int
-    open_paths: int
+    open_paths: int  # Another app can trigger these alone.
+    tap_paths: int
 
 
 def summarise(scan: Scan) -> ScanSummary:
@@ -52,7 +53,8 @@ def summarise(scan: Scan) -> ScanSummary:
             not (b.permission_checks or b.identity_reads) for b in scan.surface.binders
         ),
         libraries=len(scan.binary.native_libraries),
-        open_paths=sum(p.open for p in scan.reach.paths) if scan.reach else 0,
+        open_paths=sum(p.open and not p.needs_tap for p in scan.reach.paths) if scan.reach else 0,
+        tap_paths=sum(p.open and p.needs_tap for p in scan.reach.paths) if scan.reach else 0,
         risky_imports=sum(len(n.risky_imports) for n in scan.binary.native_libraries),
     )
 

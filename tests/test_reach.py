@@ -54,7 +54,7 @@ def test_follows_launch_callback_jni_and_native_calls(apk: Path) -> None:
         "entry",
         "entry",
         "launch",
-        "callback",
+        "tap",
         "call",
         "jni",
         "call",
@@ -67,6 +67,14 @@ def test_follows_launch_callback_jni_and_native_calls(apk: Path) -> None:
 def test_finds_java_sinks(apk: Path) -> None:
     categories = {p.category for p in analyze_reach(apk).paths}
     assert "command execution" in categories
+
+
+def test_paths_needing_a_tap_rank_last(apk: Path) -> None:
+    paths = analyze_reach(apk).paths
+    assert [(p.category, p.needs_tap) for p in paths] == [
+        ("command execution", False),
+        ("unbounded copy", True),
+    ]
 
 
 def test_each_call_site_gets_its_own_path(apk: Path) -> None:

@@ -27,6 +27,7 @@ const VIA = {
   entry: "entry point",
   call: "calls",
   callback: "callback",
+  tap: "waits for a tap",
   launch: "launches",
   jni: "JNI",
 };
@@ -83,7 +84,13 @@ function draw(reach: Reach, paths: ReachPath[], selected: ReachPath, vertical: b
         target,
         type: "smoothstep",
         animated: on,
-        label: step.via === "call" || step.via === "entry" ? undefined : VIA[step.via],
+        // The long wording does not fit between two cards.
+        label:
+          step.via === "call" || step.via === "entry"
+            ? undefined
+            : step.via === "tap"
+              ? "tap"
+              : VIA[step.via],
         className: on ? "graph-on" : "graph-off",
         zIndex: on ? 1 : 0,
       });
@@ -156,6 +163,7 @@ export function ReachGraph({ reach }: { reach: Reach }) {
                 <span className="text-muted block truncate">
                   {path.category}, from {path.component.split(".").pop()}
                   {path.open ? ", open to any app" : ", guarded"}
+                  {path.needs_tap ? ", needs a tap" : ", no tap needed"}
                 </span>
               </span>
               <span className="text-muted whitespace-nowrap">{path.steps.length - 1} steps</span>

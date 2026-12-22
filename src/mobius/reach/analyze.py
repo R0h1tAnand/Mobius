@@ -2,8 +2,8 @@
 
 import re
 import zipfile
-from collections import deque
 from collections.abc import Iterator
+from heapq import heappop, heappush
 from pathlib import Path
 
 from mobius.binary.jni import symbol_names
@@ -89,7 +89,7 @@ class _Graph:
             if method.name in entries:
                 yield self._java(method), "entry"
         for method in self.program.callbacks(owner):
-            yield self._java(method), "callback"
+            yield self._java(method), "tap" if method.waits_for_tap else "callback"
 
     def _java_edges(self, key: str) -> Iterator[tuple[str, str]]:
         owner, _, signature = key.partition("->")
@@ -117,7 +117,7 @@ class _Graph:
         for created in method.creates:
             if not BUNDLED.match(created) and created not in self.components:
                 for callback in self.program.callbacks(created):
-                    yield self._java(callback), "callback"
+                    yield self._java(callback), "tap" if callback.waits_for_tap else "callback"
         for mentioned in [*method.mentions, *method.creates]:
             if mentioned != owner and mentioned in self.components:
                 yield self.component_node(self.components[mentioned]), "launch"
@@ -149,12 +149,17 @@ class _Graph:
                     yield self._sink(key, callee, NATIVE_SINKS[callee]), "call"
 
     def search(self, component: Component) -> Iterator[ReachPath]:
-        """Breadth first, so each sink gets its shortest path from this component."""
+        """Each sink gets the path from this component with the fewest taps, then steps."""
         start = self.component_node(component)
         parents: dict[str, tuple[str, str] | None] = {start: None}
-        queue = deque([(start, 0)])
+        best = {start: (0, 0)}
+        queue = [(0, 0, start)]
+        done: set[str] = set()
         while queue:
-            node, depth = queue.popleft()
+            taps, depth, node = heappop(queue)
+            if node in done:
+                continue
+            done.add(node)
             if node in self.sinks:
                 steps: list[Step] = []
                 current: str = node
@@ -166,6 +171,7 @@ class _Graph:
                 yield ReachPath(
                     component=component.name,
                     open=any(g.open for g in component.guards),
+                    needs_tap=taps > 0,
                     category=category,
                     severity=severity(category),
                     steps=steps[::-1],
@@ -174,9 +180,11 @@ class _Graph:
             if depth >= _MAX_DEPTH:
                 continue
             for target, via in self.edges(node):
-                if target not in parents:
+                cost = (taps + (via == "tap"), depth + 1)
+                if target not in best or cost < best[target]:
+                    best[target] = cost
                     parents[target] = (node, via)
-                    queue.append((target, depth + 1))
+                    heappush(queue, (*cost, target))
 
 
 def analyze_reach(path: Path) -> ReachReport:
@@ -206,8 +214,10 @@ def analyze_reach(path: Path) -> ReachReport:
     # Paths start where another app can get in; other components are reached by launch.
     starts = [component for component, exported in declared if exported and component.enabled]
     paths = [p for component in starts for p in graph.search(component)]
-    # Open and severe first, then the shortest: the order to read them in.
-    paths.sort(key=lambda p: (not p.open, p.severity != "high", len(p.steps), p.component))
+    # Open, no tap, severe, then shortest: the order to read them in.
+    paths.sort(
+        key=lambda p: (not p.open, p.needs_tap, p.severity != "high", len(p.steps), p.component)
+    )
     paths = paths[:_MAX_PATHS]
     used = {step.node for p in paths for step in p.steps}
     return ReachReport(

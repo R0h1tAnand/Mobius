@@ -14,6 +14,7 @@ export type ScanSummary = {
   libraries: number;
   risky_imports: number;
   open_paths: number;
+  tap_paths: number;
 };
 
 export type Guard = { access: string; permission: string | null; level: string | null };
@@ -52,9 +53,10 @@ export type ReachNode = {
 export type ReachPath = {
   component: string;
   open: boolean;
+  needs_tap: boolean;
   category: string;
   severity: "high" | "medium";
-  steps: { node: string; via: "entry" | "call" | "callback" | "launch" | "jni" }[];
+  steps: { node: string; via: "entry" | "call" | "callback" | "tap" | "launch" | "jni" }[];
 };
 export type Reach = {
   nodes: ReachNode[];

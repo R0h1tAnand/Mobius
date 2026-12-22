@@ -242,6 +242,8 @@ def reach(
     labels = {node.id: node.label for node in result.nodes}
     for path in result.paths:
         reachable = "any app" if path.open else "guarded"
+        if path.needs_tap:
+            reachable += ", needs a tap"
         echo(f"{path.severity:<6} {path.category} ({reachable})")
         echo("       " + " -> ".join(labels[step.node] for step in path.steps))
     echo(f"{len(result.paths)} paths found. No path does not mean unreachable.")

@@ -85,7 +85,8 @@ function Paths({ scan }: { scan: Scan }) {
         <Empty>No path found from an exported component to a dangerous call.</Empty>
       )}
       <p className="text-muted mt-6 max-w-prose text-[0.8125rem]">
-        A path is a lead to review: it does not show that attacker data arrives. Reflection,
+        A path is a lead to review: it does not show that attacker data arrives, and logins or
+        other conditions can still block one marked as needing no tap. Reflection,
         launches by action string and indirect native calls are missed, so no path does not mean
         unreachable.
         {reach.unresolved_native_methods > 0 &&

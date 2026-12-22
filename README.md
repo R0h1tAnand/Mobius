@@ -38,7 +38,8 @@ uv run mobius reach app.apk
 
 `reach` answers whether an exported component leads to a dangerous call: it joins
 a Java call graph, component launches and callbacks, the JNI mapping and each
-native library's own calls. A path is a lead to review. It does not show that
+native library's own calls. Paths that wait for a tap rank below those another
+app can trigger alone. A path is a lead to review. It does not show that
 attacker data arrives, and reflection, launches by action string and indirect
 native calls are missed, so no path does not mean unreachable.
 
