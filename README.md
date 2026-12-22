@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/images/icon.svg" width="128" alt="">
+
 # Mobius
 
 **Mobile vulnerability research, from app package to verified finding.**
