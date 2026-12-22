@@ -6,7 +6,7 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
-from mobius.fuzz.signature import Crash, parse_crash
+from mobius.fuzz.signature import Crash, Frame, parse_crash, source_frame, trim
 from mobius.fuzz.target import Target
 
 Symbolize = Callable[[Crash], Crash]
@@ -25,26 +25,33 @@ class TriageReport(BaseModel):
     not_reproduced: list[str]
 
 
+def frames_from_symbolizer(output: str) -> list[Frame]:
+    """Read llvm-symbolizer's function and file:line:column pairs, innermost inline first."""
+    lines = [line for line in output.splitlines() if line]
+    frames = []
+    for function, location in zip(lines[::2], lines[1::2], strict=False):
+        if function == "??":
+            continue
+        path, line, _ = location.rsplit(":", 2)
+        if frame := source_frame(function, path, line):
+            frames.append(frame)
+    return frames
+
+
 def llvm_symbolize(symbolizer: Path, binary: Path) -> Symbolize:
     """Resolve module+offset frames, which Android reports, using the unstripped host binary."""
 
+    def resolve(frame: Frame) -> list[Frame]:
+        if not frame.offset or frame.module != binary.name:
+            return [frame]
+        command = [str(symbolizer), f"--obj={binary}", "--inlines", "--demangle", frame.offset]
+        result = subprocess.run(command, capture_output=True, text=True, check=True)
+        # An unresolved address stays as it was; a resolved runtime frame is dropped.
+        return [frame] if result.stdout.startswith("??") else frames_from_symbolizer(result.stdout)
+
     def symbolize(crash: Crash) -> Crash:
-        frames = []
-        for frame in crash.frames:
-            if frame.offset and frame.module == binary.name:
-                lines = subprocess.run(
-                    [str(symbolizer), f"--obj={binary}", "--inlines", "--demangle", frame.offset],
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                ).stdout.splitlines()
-                if len(lines) >= 2 and lines[0] != "??":
-                    path, line, *_ = lines[1].rsplit(":", 2)
-                    frame = frame.model_copy(
-                        update={"function": lines[0], "location": f"{Path(path).name}:{line}"}
-                    )
-            frames.append(frame)
-        return crash.model_copy(update={"frames": frames})
+        frames = [resolved for frame in crash.frames for resolved in resolve(frame)]
+        return crash.model_copy(update={"frames": trim(frames)})
 
     return symbolize
 

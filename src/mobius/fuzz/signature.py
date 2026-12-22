@@ -39,13 +39,25 @@ class Crash(BaseModel):
         return " | ".join([self.error, *map(str, self.frames[:FRAMES_IN_SIGNATURE])])
 
 
+def source_frame(function: str, path: str, line: str | None) -> Frame | None:
+    """A symbolised frame, or None if it belongs to a sanitizer, fuzzer or system library."""
+    if _RUNTIME.match(function) or any(part in path for part in _SYSTEM):
+        return None
+    name = path.rsplit("/", 1)[-1]
+    return Frame(function=function, location=f"{name}:{line}" if line else name)
+
+
+def trim(frames: list[Frame]) -> list[Frame]:
+    """Cut the stack at the harness: everything below it is the fuzzing runtime."""
+    for index, frame in enumerate(frames):
+        if frame.function == "LLVMFuzzerTestOneInput":
+            return frames[: index + 1]
+    return frames
+
+
 def _parse_frame(body: str) -> Frame | None:
     if match := _SYMBOL.match(body):
-        function, path, line = match.groups()
-        if _RUNTIME.match(function) or any(part in path for part in _SYSTEM):
-            return None
-        name = path.rsplit("/", 1)[-1]
-        return Frame(function=function, location=f"{name}:{line}" if line else name)
+        return source_frame(*match.groups())
     if match := _MODULE.match(body):
         module, offset = match.groups()
         if module.endswith(_SYSTEM):
@@ -73,8 +85,6 @@ def parse_crash(output: str) -> Crash | None:
             in_stack = True
             if frame := _parse_frame(match.group(2)):
                 frames.append(frame)
-                if frame.function == "LLVMFuzzerTestOneInput":
-                    break  # Everything below is the fuzzing runtime.
         elif in_stack:
             break
-    return None if error is None else Crash(error=error, frames=frames)
+    return None if error is None else Crash(error=error, frames=trim(frames))

@@ -7,7 +7,7 @@ import pytest
 from mobius.fuzz.build import BuildError, Engine, build, build_command
 from mobius.fuzz.signature import parse_crash
 from mobius.fuzz.target import HostTarget
-from mobius.fuzz.triage import triage
+from mobius.fuzz.triage import frames_from_symbolizer, triage
 
 ROOT = Path(__file__).parents[1]
 
@@ -49,6 +49,18 @@ def test_parses_undefined_behaviour() -> None:
     crash = parse_crash("a.cpp:3:9: runtime error: signed integer overflow\n")
     assert crash is not None
     assert crash.error == "signed integer overflow"
+
+
+def test_symbolizer_output_keeps_inlined_frames_and_drops_runtime_ones() -> None:
+    output = (
+        "__asan_memcpy\n/llvm/compiler-rt/lib/asan/interceptors.cpp:63:3\n"
+        "read_name\n/src/tlv.cpp:13:5\n"
+        "tlv_parse\n/src/tlv.cpp:38:28\n\n"
+    )
+    assert [str(f) for f in frames_from_symbolizer(output)] == [
+        "read_name tlv.cpp:13",
+        "tlv_parse tlv.cpp:38",
+    ]
 
 
 def test_clean_output_is_not_a_crash() -> None:
