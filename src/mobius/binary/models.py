@@ -27,3 +27,22 @@ class NativeReport(BaseModel):
     exports: list[str]
     mitigations: Mitigations
     risky_imports: list[RiskyImport]
+
+
+class NativeMethod(BaseModel):
+    """A `native` method declared in DEX and the libraries that export its JNI symbol.
+
+    An empty list means it is bound at runtime with RegisterNatives, or not implemented.
+    """
+
+    class_name: str
+    method: str
+    descriptor: str
+    libraries: list[str]
+
+
+class ApkReport(BaseModel):
+    name: str
+    native_libraries: list[NativeReport]
+    native_methods: list[NativeMethod]
+    errors: list[str]

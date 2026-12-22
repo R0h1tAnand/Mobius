@@ -12,7 +12,13 @@ Requires [uv](https://docs.astral.sh/uv/) 0.14 or newer.
 ```bash
 uv sync
 uv run mobius doctor
+uv run mobius analyze app.apk          # or a .so / Mach-O file
+uv run mobius analyze app.apk --json
 ```
+
+`analyze` reports each native library's imports, exports, mitigations and risky
+imports, and matches `native` methods declared in DEX to the libraries that
+export them. A method with no match is bound at runtime or not implemented.
 
 ## Development
 

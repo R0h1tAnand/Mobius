@@ -846,6 +846,7 @@ source = { editable = "." }
 dependencies = [
     { name = "androguard" },
     { name = "lief" },
+    { name = "loguru" },
     { name = "pydantic" },
     { name = "typer" },
 ]
@@ -861,6 +862,7 @@ dev = [
 requires-dist = [
     { name = "androguard", specifier = ">=4.1.4" },
     { name = "lief", specifier = ">=1.0.0" },
+    { name = "loguru", specifier = ">=0.8.0" },
     { name = "pydantic", specifier = ">=2.14.4" },
     { name = "typer", specifier = ">=0.29.5" },
 ]
