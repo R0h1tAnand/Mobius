@@ -1,0 +1,49 @@
+# Crash report: {{ target | inline }}
+
+## Target
+
+- SHA-256: `{{ sha256 }}`
+- Format: {{ native.format }} {{ native.arch }}
+- Mitigations: {% for key, value in native.mitigations.model_dump(exclude_none=True).items() %}{{ key }}={{ value }} {% endfor %}
+
+{% if advisories %}
+
+## Related advisories
+
+{% for a in advisories %}
+- [{{ a.cve }}]({{ a.url }}): {{ a.component | inline }} ({{ a.source }} {{ a.release | inline }})
+{% endfor %}
+
+{% endif %}
+## Crashes
+
+{{ buckets | length }} distinct.
+{% for item in buckets %}
+
+### {{ loop.index }}. {{ item.bucket.error | inline }}
+
+Seen with {{ item.bucket.testcases | length }} inputs.
+
+```text
+{% for frame in item.bucket.frames %}
+{{ frame | fenced }}
+{% endfor %}
+```
+{% if item.testcase %}
+
+Reproducer ({{ item.size }} bytes{% if item.truncated %}, first {{ item.shown }} shown{% endif %}):
+
+```bash
+echo {{ item.testcase }} | xxd -r -p > testcase
+./{{ target | shell }} testcase
+```
+{% endif %}
+{% endfor %}
+{% if not_reproduced %}
+
+{{ not_reproduced | length }} inputs did not reproduce.
+{% endif %}
+
+## Assessment
+
+_Root cause, reachability and impact are not determined automatically._
