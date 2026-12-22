@@ -44,7 +44,8 @@ def build_command(
     ]
     if ndk is not None:
         # Static runtimes leave a single file to push to the device.
-        command += ["-static-libstdc++", "-static-libsan"]
+        # The NDK libFuzzer does not provide the stack depth symbol.
+        command += ["-static-libstdc++", "-static-libsan", "-fno-sanitize-coverage=stack-depth"]
     for directory in dict.fromkeys(source.parent for source in sources):
         command += ["-I", str(directory)]
     return [*command, *map(str, sources), "-o", str(output)]
