@@ -38,7 +38,11 @@ def hook_for(label: str) -> tuple[str, TraceConfig]:
 
 def candidates(reach: ReachReport) -> list[ReachPath]:
     """Paths a single command can drive: another app, no tap, no permission."""
-    return [p for p in reach.paths if p.source == "app" and p.open and not p.needs_tap and p.poc]
+    return [
+        p
+        for p in reach.paths
+        if p.source == "app" and p.open and not (p.needs_tap or p.fixed) and p.poc
+    ]
 
 
 def run_command(command: str, serial: str | None) -> str:

@@ -62,6 +62,72 @@ def _bridges(dex: DEX, cls: ClassDefItem) -> dict[int, str]:
     return found
 
 
+# Instructions whose first register is read, not written.
+_READS_FIRST = (
+    "invoke",
+    "if-",
+    "return",
+    "iput",
+    "sput",
+    "aput",
+    "throw",
+    "monitor",
+    "check-cast",
+    "packed-switch",
+    "sparse-switch",
+    "fill-array-data",
+    "goto",
+    "nop",
+)
+# Control does not simply run on past these, so a value cannot be traced across them.
+_LEAVES = ("goto", "return", "throw", "packed-switch", "sparse-switch")
+_REGISTER = re.compile(r"v(\d+)")
+_JUMP = re.compile(r"([+-])([0-9a-f]+)h")
+
+
+def _fixed_arguments(code: list[tuple[str, str, int]]) -> set[tuple[str, str, str]]:
+    """Calls whose first String argument is a constant at every place it is made.
+
+    code holds (opcode, operands, length in bytes). Each argument is followed back
+    through straight-line code to the instruction that set it; meeting a jump
+    target or the end of a block first means it may vary.
+    """
+    offsets = []
+    position = 0
+    for _, _, length in code:
+        offsets.append(position)
+        position += length
+    targets = set()
+    for offset, (opcode, operands, _) in zip(offsets, code, strict=True):
+        if opcode.startswith(("if-", "goto")) and (jump := _JUMP.search(operands)):
+            # Jumps are counted in two-byte code units.
+            targets.add(offset + int(jump.group(1) + jump.group(2), 16) * 2)
+
+    def constant(index: int, register: int) -> bool:
+        for earlier in range(index - 1, -1, -1):
+            opcode, operands, _ = code[earlier]
+            if offsets[earlier + 1] in targets or opcode.startswith(_LEAVES):
+                return False
+            first = _REGISTER.match(operands)
+            if first and int(first.group(1)) == register and not opcode.startswith(_READS_FIRST):
+                return opcode.startswith("const-string")
+        return False
+
+    fixed: set[tuple[str, str, str]] = set()
+    varying: set[tuple[str, str, str]] = set()
+    for index, (opcode, operands, _) in enumerate(code):
+        if not opcode.startswith("invoke"):
+            continue
+        match = _INVOKE.search(operands.replace(", ", ""))
+        if not match or not match.group(3).startswith("(Ljava/lang/String;"):
+            continue
+        registers = [int(r) for r in _REGISTER.findall(operands.split(" L")[0])]
+        at = 0 if opcode.startswith("invoke-static") else 1
+        is_fixed = "range" not in opcode and len(registers) > at and constant(index, registers[at])
+        (fixed if is_fixed else varying).add(match.groups())  # type: ignore[arg-type]
+    return fixed - varying
+
+
 @dataclass
 class Method:
     owner: str
@@ -72,6 +138,7 @@ class Method:
     calls: list[tuple[str, str, str]] = field(default_factory=list)
     creates: list[str] = field(default_factory=list)  # new-instance
     mentions: list[str] = field(default_factory=list)  # const-class
+    fixed: set[tuple[str, str, str]] = field(default_factory=set)
 
     @property
     def waits_for_tap(self) -> bool:
@@ -109,8 +176,12 @@ class Program:
                 code = raw.get_code()
                 if code is None:
                     continue
-                for instruction in code.get_bc().get_instructions():
-                    opcode, operands = instruction.get_name(), instruction.get_output()
+                instructions = [
+                    (i.get_name(), i.get_output(), i.get_length())
+                    for i in code.get_bc().get_instructions()
+                ]
+                method.fixed = _fixed_arguments(instructions)
+                for opcode, operands, _ in instructions:
                     if opcode.startswith("invoke"):
                         if match := _INVOKE.search(operands.replace(", ", "")):
                             method.calls.append(match.groups())  # type: ignore[arg-type]

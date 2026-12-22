@@ -29,6 +29,10 @@ const FROM = {
 };
 
 function reachedBy(path: ReachPath) {
+  return who(path) + (path.fixed ? ", fixed argument" : "");
+}
+
+function who(path: ReachPath) {
   if (path.source && path.source !== "app") return `, ${path.source} bridge`;
   const who = path.open ? ", open to any app" : ", guarded";
   return who + (path.needs_tap ? ", needs a tap" : ", no tap needed");
@@ -167,8 +171,8 @@ export function ReachGraph({ reach }: { reach: Reach }) {
         {reach.paths.map((path, i) => (
           <li key={`${path.source}:${path.component}:${path.steps.at(-1)!.node}`}>
             <button type="button" aria-pressed={i === index} onClick={() => setIndex(i)}>
-              <span className={path.severity === "high" ? "miss" : "text-muted"}>
-                {path.severity === "high" ? "High" : "Medium"}
+              <span className={path.severity === "high" && !path.fixed ? "miss" : "text-muted"}>
+                {path.fixed ? "Fixed" : path.severity === "high" ? "High" : "Medium"}
               </span>
               <span className="min-w-0">
                 <span className="mono block truncate font-medium">

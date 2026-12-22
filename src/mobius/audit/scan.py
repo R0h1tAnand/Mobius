@@ -41,8 +41,9 @@ def path_findings(reach: ReachReport) -> list[Finding]:
         found.append(
             Finding(
                 rule=f"reach/{path.category.replace(' ', '-')}",
-                severity=path.severity if direct else "low",
-                title=f"{path.category.capitalize()} reachable from {who}{tap}",
+                severity="info" if path.fixed else path.severity if direct else "low",
+                title=f"{path.category.capitalize()} reachable from {who}{tap}"
+                + (", with a fixed argument" if path.fixed else ""),
                 detail=" -> ".join(labels[s.node] for s in path.steps),
                 location=path.component,
             )

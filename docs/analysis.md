@@ -42,6 +42,8 @@ handler with no check found. Calls into helper classes are not followed.
 Joins a Java call graph, component launches and callbacks, the JNI mapping and
 each native library's own calls. Paths that wait for a tap rank below those
 another app can trigger alone. A path does not show that attacker data arrives.
+A call whose string argument is a constant at every call site is marked as fixed,
+listed last and reported as a note. Native calls are not checked this way.
 Launches by action string and methods bound with `RegisterNatives` are missed,
 and packages under `androidx`, `kotlin` and `com.google` are not entered.
 

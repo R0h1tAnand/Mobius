@@ -57,6 +57,7 @@ export type ReachPath = {
   component: string;
   open: boolean;
   needs_tap: boolean;
+  fixed?: boolean;
   source?: "app" | "webview" | "react" | "flutter";
   poc?: string[];
   category: string;

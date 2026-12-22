@@ -49,6 +49,7 @@ class _Graph:
         self.unresolved: set[str] = set()
         self._edges: dict[str, list[tuple[str, str]]] = {}
         self.sinks: dict[str, str] = {}
+        self.fixed: set[str] = set()
 
     def _node(self, node_id: str, kind: str, label: str, context: str = "") -> str:
         self.nodes.setdefault(node_id, Node(id=node_id, kind=kind, label=label, context=context))
@@ -120,7 +121,10 @@ class _Graph:
             sink = JAVA_SINKS.get((_java_name(target_owner), name))
             if sink:
                 label = f"{_java_name(target_owner).rsplit('.', 1)[-1]}.{name}"
-                yield self._sink(key, label, sink), "call"
+                node = self._sink(key, label, sink)
+                if (target_owner, name, descriptor) in method.fixed:
+                    self.fixed.add(node)
+                yield node, "call"
                 continue
             if BUNDLED.match(target_owner):
                 continue
@@ -188,6 +192,7 @@ class _Graph:
                     component=name,
                     open=False,
                     needs_tap=taps > 0,
+                    fixed=node in self.fixed,
                     category=category,
                     severity=severity(category),
                     steps=steps[::-1],
@@ -213,7 +218,7 @@ _FRAMEWORKS = {
 }
 
 
-def _reading_order(path: ReachPath) -> tuple[int, bool, int, str]:
+def _reading_order(path: ReachPath) -> tuple[bool, int, bool, int, str]:
     """Another app unaided, then a bridge, then with a tap, then behind a permission."""
     if path.source != "app":
         rank = 1
@@ -221,7 +226,7 @@ def _reading_order(path: ReachPath) -> tuple[int, bool, int, str]:
         rank = 3
     else:
         rank = 2 if path.needs_tap else 0
-    return rank, path.severity != "high", len(path.steps), path.component
+    return path.fixed, rank, path.severity != "high", len(path.steps), path.component
 
 
 def package_name(path: Path) -> str:

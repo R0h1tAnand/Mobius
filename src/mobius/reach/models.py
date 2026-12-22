@@ -21,6 +21,7 @@ class ReachPath(BaseModel):
     poc: list[str] = []
     open: bool
     needs_tap: bool = False  # Another app cannot drive it alone.
+    fixed: bool = False  # The dangerous call is given a constant, so input cannot steer it.
     category: str
     severity: str  # high or medium
     steps: list[Step]

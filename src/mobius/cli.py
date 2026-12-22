@@ -284,6 +284,8 @@ def reach(
             reachable = "any app" if path.open else "guarded"
         if path.needs_tap:
             reachable += ", needs a tap"
+        if path.fixed:
+            reachable += ", fixed argument"
         echo(f"{path.severity:<6} {path.category} ({reachable})")
         echo("       " + " -> ".join(labels[step.node] for step in path.steps))
         for command in path.poc[:1] if path.open else []:
