@@ -224,6 +224,11 @@ def _reading_order(path: ReachPath) -> tuple[int, bool, int, str]:
     return rank, path.severity != "high", len(path.steps), path.component
 
 
+def package_name(path: Path) -> str:
+    with merged_apk(path) as source, zipfile.ZipFile(source) as apk:
+        return str(parse_manifest(apk.read("AndroidManifest.xml")).get("package", ""))
+
+
 def analyze_reach(path: Path) -> ReachReport:
     errors: list[str] = []
     program = Program()

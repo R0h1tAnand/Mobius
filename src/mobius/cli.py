@@ -169,6 +169,40 @@ def _print_surface(report: SurfaceReport) -> None:
         echo(f"error: {error}")
 
 
+@app.command()
+def verify(
+    target: Annotated[Path, typer.Argument(exists=True)],
+    serial: Annotated[str | None, typer.Option(help="adb device serial.")] = None,
+    wait: Annotated[float, typer.Option(help="Seconds to watch after starting.")] = 10.0,
+    limit: Annotated[int, typer.Option(help="Most paths to try.")] = 10,
+) -> None:
+    """Run untapped paths on a test device and report which calls actually happen.
+
+    The app must already be installed and frida-server running.
+    """
+    from mobius.instrument.verify import candidates, verify_path
+    from mobius.reach.analyze import analyze_reach, package_name
+
+    try:
+        reach = analyze_reach(target)
+        package = package_name(target)
+        labels = {node.id: node.label for node in reach.nodes}
+        paths = candidates(reach)[:limit]
+        for path in paths:
+            check = verify_path(package, path, labels[path.steps[-1].node], serial, wait)
+            echo(f"{check.result:<12} {check.sink}  [{check.component}]")
+            echo(f"             {check.command}")
+            if check.detail:
+                echo(f"             {check.detail}")
+    except (zipfile.BadZipFile, FileNotFoundError, ValueError, frida.InvalidArgumentError) as error:
+        echo(f"error: {error}")
+        raise typer.Exit(1) from error
+    except (frida.ServerNotRunningError, frida.ProcessNotFoundError, frida.TransportError) as error:
+        echo(f"error: {error}")
+        raise typer.Exit(1) from error
+    echo(f"{len(paths)} paths tried. Tapped, guarded and bridge paths are not run.")
+
+
 @app.command("diff")
 def diff_command(
     old: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
