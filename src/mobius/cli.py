@@ -11,6 +11,8 @@ from mobius.binary.apk import analyze_apk
 from mobius.binary.models import NativeReport
 from mobius.binary.native import UnsupportedBinary, analyze_native
 from mobius.core.tools import check_tools
+from mobius.ipc.models import SurfaceReport
+from mobius.ipc.surface import analyze_surface
 
 app = typer.Typer(no_args_is_help=True, help="Mobile OS vulnerability research workbench.")
 
@@ -57,6 +59,44 @@ def analyze(
     except (UnsupportedBinary, zipfile.BadZipFile) as error:
         _echo(f"error: {error}")
         raise typer.Exit(1) from error
+
+
+@app.command()
+def surface(
+    target: Annotated[Path, typer.Argument(exists=True, dir_okay=False)],
+    as_json: Annotated[bool, typer.Option("--json", help="Print the full report.")] = False,
+) -> None:
+    """List an APK's exported components and Binder transaction handlers."""
+    try:
+        report = analyze_surface(target)
+    except zipfile.BadZipFile as error:
+        _echo(f"error: {error}")
+        raise typer.Exit(1) from error
+    if as_json:
+        typer.echo(report.model_dump_json(indent=2))
+    else:
+        _print_surface(report)
+
+
+def _print_surface(report: SurfaceReport) -> None:
+    _echo(f"{report.name} [{report.package or 'unknown package'}]")
+    for component in report.exported:
+        guards = ", ".join(
+            f"{g.access}: {g.permission} ({g.level})" if g.permission else f"{g.access}: none"
+            for g in component.guards
+        )
+        mark = "!" if any(g.open for g in component.guards) else " "
+        state = "" if component.enabled else " (disabled)"
+        _echo(f"{mark} {component.kind} {component.name}{state}  {guards}")
+    for binder in report.binders:
+        checks = binder.permission_checks + binder.identity_reads
+        mark = " " if checks else "!"
+        found = ", ".join(checks) or "no caller check found"
+        _echo(f"{mark} binder {binder.name}  {found}")
+        if binder.parcel_reads:
+            _echo(f"    reads: {', '.join(binder.parcel_reads)}")
+    for error in report.errors:
+        _echo(f"error: {error}")
 
 
 def _echo(line: str) -> None:

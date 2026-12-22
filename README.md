@@ -20,6 +20,16 @@ uv run mobius analyze app.apk --json
 imports, and matches `native` methods declared in DEX to the libraries that
 export them. A method with no match is bound at runtime or not implemented.
 
+```bash
+uv run mobius surface app.apk
+```
+
+`surface` lists exported components with the permissions guarding them, and the
+classes that handle Binder transactions with the caller checks found in them or
+their subclasses. `!` marks something to read first: a component any app can
+reach, or a handler with no check found. Calls into helper classes are not
+followed, so it is a lead and not a finding.
+
 ## Development
 
 ```bash
