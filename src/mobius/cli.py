@@ -8,6 +8,7 @@ from typing import Annotated, Any
 import frida
 import typer
 
+from mobius.audit.cli import compare_command, scan_command
 from mobius.binary.models import NativeReport
 from mobius.core.terminal import echo
 from mobius.core.tools import check_tools
@@ -24,6 +25,8 @@ from mobius.ipc.surface import analyze_surface
 app = typer.Typer(no_args_is_help=True, help="Mobile OS vulnerability research workbench.")
 
 
+app.command("scan")(scan_command)
+app.command("compare")(compare_command)
 app.add_typer(fuzz_app, name="fuzz")
 app.add_typer(intel_app, name="intel")
 
