@@ -30,6 +30,11 @@ their subclasses. `!` marks something to read first: a component any app can
 reach, or a handler with no check found. Calls into helper classes are not
 followed, so it is a lead and not a finding.
 
+## Instrumentation
+
+`mobius trace` hooks Java methods, native exports and permission checks in an app
+running on a rooted emulator. See [docs/emulator.md](docs/emulator.md).
+
 ## Development
 
 ```bash
